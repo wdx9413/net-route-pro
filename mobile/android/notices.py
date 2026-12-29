@@ -5,7 +5,7 @@ import subprocess
 def go(*args):
     return subprocess.check_output(['go', *args], text=True).strip()
 
-print('Net Route Pro | GPL-3.0\nhttps://github.com/wdx9413/net-route-pro\n')
+print('ViaSwitch Pro | GPL-3.0\nhttps://github.com/wdx9413/via-switch-pro\n')
 goroot = Path(go('env','GOROOT'))
 print('Go runtime', next((p/'LICENSE').read_text() for p in (goroot, goroot.parent) if (p/'LICENSE').exists()))
 modules = go('list','-mod=readonly','-tags','with_gvisor,cmfa','-deps','-f',

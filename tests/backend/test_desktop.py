@@ -159,6 +159,7 @@ class Desktop(unittest.TestCase):
                 with patch.object(launch.control, 'PRO', True), patch.object(launch.webbrowser, 'open_new_tab') as browser:
                     self.assertEqual(request('POST','/desktop/register/other',headers),404)
                     browser.assert_not_called()
+                    self.assertEqual(launch.REGISTRATION['nanocloud'], 'https://cloud.360buyimg.men/auth/register?code=OmWt31WP')
                     for name, url in launch.REGISTRATION.items():
                         self.assertEqual(request('POST','/desktop/register/'+name,headers),200)
                         browser.assert_called_with(url)

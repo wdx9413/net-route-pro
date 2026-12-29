@@ -1,4 +1,4 @@
-Net Route includes unmodified GeoIP.dat and GeoSite.dat from MetaCubeX/meta-rules-dat, release 2026-12-27 09:45 (UTC+8).
+ViaSwitch Pro includes unmodified GeoIP.dat and GeoSite.dat from MetaCubeX/meta-rules-dat, release 2026-12-27 09:45 (UTC+8).
 https://github.com/MetaCubeX/meta-rules-dat/releases/tag/latest
 The geo.json manifest pins each file by SHA-256. The distribution includes a copy of upstream's GNU GPL v3 in GEO-LICENSE.txt.
 Source, build workflow, upstream lists and attribution

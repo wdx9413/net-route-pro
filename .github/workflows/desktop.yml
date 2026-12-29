@@ -39,9 +39,9 @@ jobs:
       - if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: NetRoutePro-${{ runner.os }}
+          name: ViaSwitchPro-${{ runner.os }}
           if-no-files-found: error
           retention-days: 3
           path: |
-            dist/NetRoutePro-Setup.exe
-            dist/NetRoutePro-*.dmg
+            dist/ViaSwitchPro-Setup.exe
+            dist/ViaSwitchPro-*.dmg

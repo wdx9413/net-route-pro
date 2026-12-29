@@ -91,7 +91,7 @@ def install(owner):
         import win32serviceutil
         import pywintypes
         try:
-            win32serviceutil.InstallService(None, NAME, 'Net Route Pro Network', exeName=sys.executable,
+            win32serviceutil.InstallService(None, NAME, 'ViaSwitch Pro Network', exeName=sys.executable,
                                             exeArgs='--service', startType=2)
         except pywintypes.error as exc:
             if exc.winerror != 1073:

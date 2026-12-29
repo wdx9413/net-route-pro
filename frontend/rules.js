@@ -11,6 +11,7 @@ var ruleFeature = (() => {
     const rows = rules.map((rule, index) => {
       const local = rule.kind === "local";
       const fallback = rule.kind === "fallback";
+      const keyword = rule.domain_match === "keyword";
       const sites = (rule.geosite || []).map(tag => `GEOSITE ${tag}`);
       const addresses = (rule.geoip || []).map(tag => `GEOIP ${tag}`);
       const geoSummary = [sites[0], addresses[0]].filter(Boolean).join(" · ");
@@ -30,7 +31,7 @@ var ruleFeature = (() => {
         .join(" / ");
       const action = rule.enabled ? "停用" : "启用";
       const state = fallback ? "兜底 · 始终启用" : rule.enabled ? "已启用" : "已停用";
-      const name = esc(rule.name);
+      const name = esc(fallback ? "默认访问策略" : rule.name);
       const controls = `
         <span class="rule-state">${state}</span>
         ${fallback ? "" : button(`<span class="visually-hidden">${action}</span>`, "toggle-rule", rule.id,
@@ -42,7 +43,7 @@ var ruleFeature = (() => {
         <span class="order">${String(index + 1).padStart(2, "0")}</span>
         <div class="rule-main">
           <h3>${name}</h3>
-          <div class="rule-meta">${esc(platforms)}${rule.ports?.length ? ` <span class="badge">端口 ${esc(rule.ports.join(" · "))}</span>` : ""}</div>
+          <div class="rule-meta">${esc(platforms)}${keyword ? ' <span class="badge">域名关键词</span>' : ""}${rule.ports?.length ? ` <span class="badge">端口 ${esc(rule.ports.join(" · "))}</span>` : ""}</div>
           ${items.length > 3 ? `<details class="rule-matches"><summary>${items.length} 个匹配项${geoSummary ? ` · ${esc(geoSummary)}` : ""}</summary>${description}</details>` : description}
         </div>
         <div class="destination">${glyph("M3 12h17m-6-6 6 6-6 6")}<span class="exit ${rule.target.startsWith("REJECT") ? "blocked" : ""}">${esc(targetName(rule.target))}${rule.strict ? " · 禁直连" : ""}${rule.backup || rule.backup_node ? " · 备用 " + esc(rule.backup_node || targetName(rule.backup)) : ""}</span></div>
@@ -53,7 +54,7 @@ var ruleFeature = (() => {
       <label class="rule-search">${glyph("M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6")}<input type="search" id="rule-filter" aria-label="筛选规则" placeholder="搜索规则、条件或出口" autocomplete="off"></label>
       ${button("测试规则", "test-rule")}
       ${button(glyph("M12 4v16M4 12h16") + "添加规则", "new-rule", "", 'class="primary"')}</div>
-      <div class="section-head">${button("场景 · "+esc(config.scene || "通用"), "scene")}${button("备份与恢复", "backup-rules")}</div>
+      <div class="section-head">${config.scene || rules.some(r => r.scene) ? button("场景 · "+esc(config.scene || "通用"), "scene") : ""}${button("备份与恢复", "backup-rules")}</div>
       <div class="rule-list">
         <div class="rule-caption"><h2>规则顺序 <span class="badge">${rows.length}</span></h2><span>从上到下匹配，首条生效</span></div>
         ${rows.join("")}

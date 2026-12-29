@@ -16,12 +16,13 @@ from net_route import application, core_manager, paths, policy, portable, web_se
 from desktop import control, service
 
 HERE = Path(__file__).resolve().parent
-NAME = 'Net Route Pro' if control.PRO else 'Net Route'
+NAME = 'ViaSwitch Pro'
 REGISTRATION = {
     'mojie': 'https://74.82.196.10:8000/register?aff=XmBuRh8J',
     'linkcube': 'https://linkcube.org/aff.php?aff=7305',
     'peiqian': 'https://xn--mes358aby2apfg.com/register?code=gUuh5Pq1&cover=sfw',
     'kitty': 'https://kitty.fo/register?invite=NXGF9ZJR',
+    'nanocloud': 'https://cloud.360buyimg.men/auth/register?code=OmWt31WP',
 }
 
 PANEL = '''<div id="desktop">
@@ -371,7 +372,7 @@ def main():
     if control.PRO:
         args = sys.argv[1:]
         if control.LINUX_PRO and (portable.uid() == 0 or args not in ([], ['--smoke'])):
-            raise SystemExit('请以普通用户身份打开 Net Route Pro，启动 TUN 时再授权。')
+            raise SystemExit('请以普通用户身份打开 ViaSwitch Pro，启动 TUN 时再授权。')
         if args[:1] == ['--install']:
             return service.install(args[1])
         if args == ['--service']:

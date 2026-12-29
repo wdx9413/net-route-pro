@@ -16,7 +16,7 @@ from net_route import core_manager
 from desktop.launch import icon_image
 
 WINDOWS = sys.platform == 'win32'
-NAME = 'NetRoutePro'
+NAME = 'NetRoutePro' if WINDOWS else 'ViaSwitchPro'
 
 
 def stage(base):
@@ -77,17 +77,17 @@ def build():
         smoke_env.pop('VIRTUAL_ENV', None)
         subprocess.run([str(app), '--smoke'], cwd=base, env=smoke_env, check=True, timeout=100)
         if WINDOWS:
-            result = output/'NetRoutePro-Setup.exe'
+            result = output/'ViaSwitchPro-Setup.exe'
             compiler = shutil.which('makensis') or r'C:\Program Files (x86)\NSIS\makensis.exe'
             subprocess.run([compiler, '/DSOURCE='+str(bundle), '/DOUTPUT='+str(result),
                             str(ROOT/'desktop/setup.nsi')], check=True)
         else:
-            result = output/('NetRoutePro-'+core_manager.target()+'.dmg')
+            result = output/('ViaSwitchPro-'+core_manager.target()+'.dmg')
             image = base/'image'
             image.mkdir()
             bundle.rename(image/bundle.name)
             (image/'Applications').symlink_to('/Applications')
-            subprocess.run(['hdiutil', 'create', '-ov', '-volname', 'Net Route Pro', '-srcfolder',
+            subprocess.run(['hdiutil', 'create', '-ov', '-volname', 'ViaSwitch Pro', '-srcfolder',
                             str(image), '-format', 'UDZO', str(result)], check=True)
             subprocess.run(['hdiutil','verify',str(result)], check=True)
         print(result.name, hashlib.sha256(result.read_bytes()).hexdigest())

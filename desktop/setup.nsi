@@ -1,5 +1,5 @@
 Unicode true
-Name "Net Route Pro"
+Name "ViaSwitch Pro"
 OutFile "${OUTPUT}"
 RequestExecutionLevel admin
 InstallDir "$PROGRAMFILES64\NetRoutePro"
@@ -20,7 +20,7 @@ Var ServiceResult
   Pop $0
   ${If} $0 == "error"
   ${OrIf} $0 == 1
-    !insertmacro Fail "Cannot check Net Route Pro. Verify Windows PowerShell and Windows Management Instrumentation (WMI), then retry as administrator."
+    !insertmacro Fail "Cannot check ViaSwitch Pro. Verify Windows PowerShell and Windows Management Instrumentation (WMI), then retry as administrator."
   ${EndIf}
 !macroend
 
@@ -40,11 +40,11 @@ Var ServiceResult
     if (!$$code) { exit 0 }; Start-Sleep -Milliseconds 250 \
   }; exit $$code`
   ${If} $0 == 20
-    !insertmacro Fail "Net Route Pro is still running in a signed-in session. Quit it from the system tray in all sessions, then retry."
+    !insertmacro Fail "ViaSwitch Pro is still running in a signed-in session. Quit it from the system tray in all sessions, then retry."
   ${ElseIf} $0 == 22
-    !insertmacro Fail "A Net Route Pro background process is still running. Wait for it to exit or restart Windows, then retry."
+    !insertmacro Fail "A ViaSwitch Pro background process is still running. Wait for it to exit or restart Windows, then retry."
   ${ElseIf} $0 == 23
-    !insertmacro Fail "DNS recovery is pending. Start Net Route Pro Network in Services if stopped, open Net Route Pro, restore the network, then quit and retry."
+    !insertmacro Fail "DNS recovery is pending. Start ViaSwitch Pro Network in Services if stopped, open ViaSwitch Pro, restore the network, then quit and retry."
   ${ElseIf} $0 != 0
     !insertmacro Fail "Cannot verify NetRoutePro.exe processes ($0). Check their paths in Task Manager and retry as administrator."
   ${EndIf}
@@ -67,12 +67,12 @@ Var ServiceResult
     !insertmacro Fail "The NetRoutePro service does not match this installation. Check its executable path in Services before retrying."
   ${ElseIf} $0 == 13
   ${OrIf} $0 == "timeout"
-    !insertmacro Fail "Timed out trying to ${verb} Net Route Pro Network. Check its status in Services and retry after it finishes."
+    !insertmacro Fail "Timed out trying to ${verb} ViaSwitch Pro Network. Check its status in Services and retry after it finishes."
   ${ElseIf} $0 != 0
   !if "${method}" != "StartService"
   ${AndIf} $0 != 10
   !endif
-    !insertmacro Fail "Windows could not ${verb} Net Route Pro Network. Check its status and permissions in Services, then retry as administrator."
+    !insertmacro Fail "Windows could not ${verb} ViaSwitch Pro Network. Check its status and permissions in Services, then retry as administrator."
   ${EndIf}
 !macroend
 
@@ -95,9 +95,11 @@ Section
   SetOutPath "$INSTDIR"
   File /r "${SOURCE}\*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$SMPROGRAMS\Net Route Pro.lnk" "$INSTDIR\NetRoutePro.exe"
-  CreateShortcut "$DESKTOP\Net Route Pro.lnk" "$INSTDIR\NetRoutePro.exe"
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\NetRoutePro" "DisplayName" "Net Route Pro"
+  Delete "$SMPROGRAMS\Net Route Pro.lnk"
+  Delete "$DESKTOP\Net Route Pro.lnk"
+  CreateShortcut "$SMPROGRAMS\ViaSwitch Pro.lnk" "$INSTDIR\NetRoutePro.exe"
+  CreateShortcut "$DESKTOP\ViaSwitch Pro.lnk" "$INSTDIR\NetRoutePro.exe"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\NetRoutePro" "DisplayName" "ViaSwitch Pro"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\NetRoutePro" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   IfFileExists "$INSTDIR\NetworkService\client\access" 0 done
   ${If} $ServiceResult == 0
@@ -111,8 +113,8 @@ Section "Uninstall"
   ${If} $ServiceResult == 0
     !insertmacro Service Delete "'Stopped'" Removed remove
   ${EndIf}
-  Delete "$SMPROGRAMS\Net Route Pro.lnk"
-  Delete "$DESKTOP\Net Route Pro.lnk"
+  Delete "$SMPROGRAMS\ViaSwitch Pro.lnk"
+  Delete "$DESKTOP\ViaSwitch Pro.lnk"
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\NetRoutePro"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "io.netroute.pro.login"
   Delete "$INSTDIR\NetRoutePro.exe"

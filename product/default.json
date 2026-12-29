@@ -107,6 +107,24 @@
       "domain_match": "suffix"
     },
     {
+      "id": "ads",
+      "name": "广告与追踪拦截",
+      "kind": "domain",
+      "domains": [
+        "appsflyer.com",
+        "doubleclick.net",
+        "mmstat.com",
+        "vungle.com"
+      ],
+      "domain_match": "suffix",
+      "cidrs": [],
+      "geosite": [
+        "category-ads-all"
+      ],
+      "target": "REJECT",
+      "enabled": false
+    },
+    {
       "id": "google",
       "name": "google",
       "domains": [

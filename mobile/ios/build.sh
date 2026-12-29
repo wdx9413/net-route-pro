@@ -10,7 +10,7 @@ if [[ "$arch" == x86_64 ]]; then goarch=amd64; fi
 if [[ "$sdk" == iphonesimulator ]]; then target+="-simulator"; fi
 root=$(xcrun --sdk "$sdk" --show-sdk-path)
 out="$PWD/build/$sdk"
-app="$out/NetRoute.app"
+app="$out/ViaSwitchPro.app"
 ext="$app/PlugIns/Tunnel.appex"
 mkdir -p "$ext"
 export CC="$(xcrun --sdk "$sdk" --find clang)"
@@ -24,7 +24,7 @@ build(){
  fi
  xcrun --sdk "$sdk" swiftc -O -sdk "$root" -target "$target" -parse-as-library -import-objc-header "$out/route.h" Route.swift "$out/route.a" -framework Security -framework CoreFoundation -framework SystemConfiguration -lresolv "$@"
 }
-build Main.swift -o "$app/NetRoute"
+build Main.swift -o "$app/ViaSwitchPro"
 build Tunnel.swift -application-extension -Xlinker -e -Xlinker _NSExtensionMain -o "$ext/Tunnel"
 python3 bundles.py "$app"
 if [[ "$sdk" == iphonesimulator ]]; then

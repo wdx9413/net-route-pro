@@ -1,8 +1,8 @@
-# Net Route Pro 手机端
+# ViaSwitch Pro 手机端
 
 ## Android 上手
 
-Android 安装包适用于 Android 9 及以上的 ARM64 手机，仅在 Android 15 ARM64 模拟器验证过。安装前将 APK 和 Release 中的 `SHA256SUMS` 放在一起，在电脑上运行 `grep NetRoute-arm64.apk SHA256SUMS | shasum -a 256 -c -`。核对通过后把 APK 传到手机，按系统提示安装。
+Android 安装包适用于 Android 9 及以上的 ARM64 手机，仅在 Android 15 ARM64 模拟器验证过。安装前将 APK 和 Release 中的 `SHA256SUMS` 放在一起，在电脑上运行 `grep ViaSwitchPro-arm64.apk SHA256SUMS | shasum -a 256 -c -`。核对通过后把 APK 传到手机，按系统提示安装。
 
 1. 粘贴可信的 HTTPS Clash 订阅地址，点「检查并导入」，也可以从本机选择 YAML 文件。没有订阅时可展开「还没有订阅？」查看第三方注册链接。链接含邀请码。注册后复制 Clash 订阅地址返回应用。导入失败时先检查是否拿到了注册网页或分享链接。
 2. 可勾选「导入后测速选线」，也可导入后点「测速并选用」。最多检查前四个独立节点，两路并发，逐个连续测三次 HTTPS Google 204。单次超时 5 秒，一次失败就跳过。三次都成功才参与选择，先比较中位数，再比较最慢一次。全部失败则保留当前节点。

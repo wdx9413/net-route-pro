@@ -115,7 +115,8 @@ def preview(c, data, platform, interfaces):
         for term in terms:
             kind, value = term['matcher'], term['value']
             if kind.startswith('DOMAIN'):
-                if host == value or kind == 'DOMAIN-SUFFIX' and host.endswith('.' + value):
+                if (host == value or kind == 'DOMAIN-SUFFIX' and host.endswith('.' + value)
+                        or kind == 'DOMAIN-KEYWORD' and value in host):
                     break
             elif kind.startswith('IP-CIDR'):
                 if addr and addr in ipaddress.ip_network(value):
@@ -175,6 +176,8 @@ def conflicts(c, old, incoming):
             candidate = source(c, other)
             budget -= (1 + len(src.get('domains', [])) + len(candidate.get('domains', []))
                        + (1 + len(src.get('cidrs', []))) * (1 + len(candidate.get('cidrs', []))))
+            if 'keyword' in (src.get('domain_match'), candidate.get('domain_match')):
+                budget -= len(src.get('domains', [])) * len(candidate.get('domains', []))
             if budget < 0:
                 return warnings + ['规则较多，未完成全部冲突检查。请核对阻断和出口顺序']
             if overlap(src, candidate):
@@ -186,6 +189,12 @@ def conflicts(c, old, incoming):
 def overlap(a, b):
     if any(r.get('geoip') or r.get('geosite') or not (r.get('domains') or r.get('cidrs')) for r in (a,b)):
         return True
+    # An arbitrary subdomain can contain a keyword. Only exact names can disprove overlap.
+    for keyword, other in ((a,b), (b,a)):
+        if keyword.get('domain_match') == 'keyword' and keyword.get('domains'):
+            if keyword.get('cidrs') or other.get('domain_match') != 'exact' or other.get('cidrs'):
+                return True
+            return any(k in name for k in keyword['domains'] for name in other['domains'])
     for left, right in ((a,b), (b,a)):
         if left.get('domains') and right.get('cidrs'):
             return True  # DNS resolution is not performed during preview.
@@ -216,7 +225,7 @@ def backup(c):
 def restore(c, document, mapping, root):
     from . import policy
     if not isinstance(document, dict) or set(document) != {'rules','fallback'} or not isinstance(document['rules'],list):
-        raise policy.Error('请选择 Net Route 导出的规则文件')
+        raise policy.Error('请选择 ViaSwitch Pro 导出的规则文件')
     # Keep the device-local rules and settings. Never import provider data or paths.
     if not isinstance(mapping, dict) or any(not isinstance(r, dict) for r in document['rules']):
         raise policy.Error('规则或出口映射无效')

@@ -19,5 +19,5 @@ mkdir -p "$D"/{classes,lib/arm64-v8a,assets}
 javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$JAR:$BT/core-lambda-stubs.jar" -d "$D/classes" src/*.java "$D/io/netroute/pro/R.java"
 "$BT/d8" --min-api 28 --lib "$JAR" --output "$D" "$D"/classes/io/netroute/pro/*.class
 (cd "$D" && zip -q base.apk classes.dex lib/arm64-v8a/libroute.so assets/*)
-"$BT/zipalign" -f -P 16 4 "$D/base.apk" "$OUT/NetRoute-unsigned.apk"
-"$BT/aapt2" dump badging "$OUT/NetRoute-unsigned.apk" | head -n 10 || true
+"$BT/zipalign" -f -P 16 4 "$D/base.apk" "$OUT/ViaSwitchPro-unsigned.apk"
+"$BT/aapt2" dump badging "$OUT/ViaSwitchPro-unsigned.apk" | sed -n '1,10p'

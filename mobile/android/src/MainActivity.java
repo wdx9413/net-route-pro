@@ -49,7 +49,7 @@ public final class MainActivity extends Activity {
         body.setPadding(dp(22),dp(36),dp(22),dp(40));
         page.addView(body);setContentView(page);
         page.setOnApplyWindowInsetsListener((v,insets)->{v.setPadding(0,insets.getSystemWindowInsetTop(),0,insets.getSystemWindowInsetBottom());return insets;});
-        text("Net Route Pro",26);
+        text("ViaSwitch Pro",26);
         state=text("",18);state.setTextColor(0xff10675e);
         LinearLayout root=body;
         lines=add(new LinearLayout(this));
@@ -100,6 +100,7 @@ public final class MainActivity extends Activity {
         provider(providers,"LinkCube","https://linkcube.org/aff.php?aff=7305");
         provider(providers,"赔钱机场","https://xn--mes358aby2apfg.com/register?code=gUuh5Pq1&cover=sfw");
         provider(providers,"Kitty NetWork","https://kitty.fo/register?invite=NXGF9ZJR");
+        provider(providers,"NanoCloud","https://cloud.360buyimg.men/auth/register?code=OmWt31WP");
         text("分流规则（可选）",17);
         text("每行填写动作和域名或网段。可用 DIRECT 直连、REJECT 拒绝、PROXY 代理。其余连接走所选节点，可附加协议和端口，如 UDP 8000-9000。单独指定主备可写 PROXY google.com | JP01 | JP02，使用实际节点名。修改后重新连接。",14);
         rules=add(new EditText(this));rules.setMinLines(3);rules.setGravity(Gravity.TOP);

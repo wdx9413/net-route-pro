@@ -74,14 +74,28 @@ def _source(c, payload, url, data, nonce):
     return source, members
 
 
-def _add_rules(c, source, members, lines, nonce):
+def _forwarding_members(data):
+    # Only explicitly forwarding members qualify. Unknown nodes and mixed reject groups stay strict.
+    allowed = policy.independent_nodes(data) | {'DIRECT'}
+    while True:
+        eligible = {g['name'] for g in data['proxy-groups'] if set(g['proxies']) <= allowed}
+        if eligible <= allowed:
+            return allowed
+        allowed.update(eligible)
+
+
+def _add_rules(c, source, members, lines, nonce, *, warnings=None, skippable=frozenset(), skip_invalid_domains=False):
     # Match each imported group to a distinct outlet. Never use an unrelated local outlet by name.
     pool = c['mihomo'].get('smart_nodes', {}).get(source['id'])
     destinations = {
         name: (source['id'] if name == source['target'] and not pool else f'out-{nonce}-{i}')
         for i, name in enumerate(members)
     }
-    rows, fallback = import_rules.translate(lines, {"DIRECT": "DIRECT", **destinations, "REJECT": "REJECT", "REJECT-DROP": "REJECT-DROP"})
+    if 'REJECT-DROP' in destinations:
+        raise policy.Error('节点或分组与阻断动作 REJECT-DROP 重名，无法导入规则')
+    targets = {"DIRECT": "DIRECT", **destinations, "REJECT": "REJECT", "REJECT-DROP": "REJECT-DROP"}
+    rows, fallback = import_rules.translate(lines, targets, warnings=warnings, skippable=skippable,
+                                             skip_invalid_domains=skip_invalid_domains)
     used = {r["target"] for r in rows} | {fallback}
     for name, target in destinations.items():
         if target in used and target != source["id"]:
@@ -137,8 +151,11 @@ def _preview(store, payload, signature, c):
     old_choices = {o['id']:o['target'] for o in policy.outlets(c) if o['type'] == 'proxy'}
     source, members = _source(c, payload, url, data, nonce)
     rows, fallback = [], None
+    warnings = []
     if payload["include_rules"] is True:
-        rows, fallback = _add_rules(c, source, members, rules, nonce)
+        rows, fallback = _add_rules(c, source, members, rules, nonce, warnings=warnings,
+                                    skippable=_forwarding_members(data),
+                                    skip_invalid_domains=payload.get("skip_invalid_domains") is True)
     policy.validate(c, store.root, pending={source["id"]: data})
     outlets = policy.outlets(c)
     names = {x['id']: f"{x['name']}（{'代理' if x['type'] == 'proxy' else '直连'} · {x['id']}）" for x in outlets}
@@ -174,10 +191,12 @@ def _preview(store, payload, signature, c):
         policy.validate(c,store.root,pending={source['id']:data})
         measurement = dict(count=len(candidates),median=best[0])
     pending = Pending(secrets.token_hex(24), time.monotonic() + 300, signature, c, source, body)
-    warnings = access.conflicts(c, previous, rows)
+    warnings.extend(access.conflicts(c, previous, rows))
     if fallback and fallback != old_fallback:
         warnings.insert(0, '原白名单兜底将被替换' if old_fallback in access.BLOCK else '未匹配流量的出口将改变')
     for outlet in outlets:
+        if outlet.get('source') == source['id'] and outlet.get('backup_node'):
+            warnings.append(f"出口「{outlet['name']}」将沿用新订阅的同名备用节点「{outlet['backup_node']}」，请核实服务商和线路")
         if outlet['id'] in old_choices and old_choices[outlet['id']] and outlet['target'] != old_choices[outlet['id']]:
             warnings.append('原节点或分组失效，将重新选择 · ' + outlet['name'])
     preview = {
@@ -197,7 +216,7 @@ def _preview(store, payload, signature, c):
 
 def run(store, payload):
     fields = ("revision", "name", "source_id", "kind", "content", "include_rules")
-    signature = hashlib.sha256(json.dumps([payload[k] for k in fields]).encode()).digest()
+    signature = hashlib.sha256(json.dumps([payload[k] for k in fields] + [payload.get("skip_invalid_domains") is True]).encode()).digest()
     with store.transaction():
         if payload["revision"] != store.revision():
             raise application.Conflict("配置已变化，请刷新后重新预览")

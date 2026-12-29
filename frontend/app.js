@@ -45,7 +45,7 @@ const outlets = () =>
       dns_servers: state.config.dns.public_servers || [],
     })),
   ];
-const blockActions = [["REJECT", "拒绝访问"], ["REJECT-DROP", "静默丢弃"]];
+const blockActions = [["REJECT", "禁止访问"], ["REJECT-DROP", "禁止访问 · 静默丢弃"]];
 const targetName = (id) => blockActions.find(([key]) => key === id)?.[1] || outlets().find((s) => s.id === id)?.name || id;
 const isProtectedExit = (x) =>
   x.id === "CORPORATE" || (x.type === "direct" && x.interface === "system");
@@ -104,7 +104,7 @@ async function api(path, body) {
       : {},
   );
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error);
+  if (!response.ok) throw Object.assign(new Error(data.error), {canSkipDomains:data.can_skip_invalid_domains === true});
   return data;
 }
 let tunActive = false;
@@ -341,7 +341,7 @@ async function ruleBackup() {
   if (current !== editorRequest) return;
   openEditor("备份与恢复规则",
     '<p class="help">只包含自定义规则和兜底出口，可能含内部地址、应用名和备用节点名。请妥善保存。换设备后请核对平台、进程、网卡与场景。</p>' +
-    `<a download="net-route-pro.json" href="data:application/json;charset=utf-8,${encodeURIComponent(data)}">下载规则备份</a>` +
+    `<a download="via-switch-pro.json" href="data:application/json;charset=utf-8,${encodeURIComponent(data)}">下载规则备份</a>` +
     field("当前备份（可复制）","current",data,"textarea") +
     field("恢复时粘贴备份内容","restore","","textarea") +
     '<label>或选择备份文件 <input type="file" id="rule-file" accept=".json"></label>', async f => {
@@ -389,6 +389,33 @@ function testRule() {
       return false;
     }, "测试");
 }
+function accessFields(rule, name) {
+  const blocked = rule.target.startsWith("REJECT");
+  const options = targets();
+  const selected = blocked ? rule.saved_route?.target : rule.target;
+  if (!options.some(([id]) => id === selected)) options.unshift(["", "请选择访问出口"]);
+  return select("访问策略", "access", [["allow","允许访问"],["deny","禁止访问"]], blocked ? "deny" : "allow") +
+    select("访问出口", name, options, selected) +
+    '<details id="deny-options"><summary>阻断方式</summary>' +
+    select("命中时", "deny_mode", [["REJECT","立即拒绝"],["REJECT-DROP","静默丢弃，等待超时"]], rule.target) + '</details>';
+}
+function bindAccess(name) {
+  const access = $("#f-access"), outlet = $("#f-" + name);
+  const update = () => {
+    const deny = access.value === "deny";
+    outlet.parentElement.hidden = outlet.disabled = deny;
+    $("#deny-options").hidden = !deny;
+    $("[data-action=goto-exits]")?.parentElement.toggleAttribute("hidden", deny);
+    outlet.onchange?.();
+  };
+  access.onchange = update;
+  update();
+}
+function selectedAction(form, name) {
+  if (form.get("access") === "deny") return form.get("deny_mode");
+  if (!form.get(name)) valid(name, "请选择访问出口。");
+  return form.get(name);
+}
 function editRule(id, host = "", ip = "", beforeId = "", block = false) {
   const existing = state.config.rules.find((r) => r.id === id);
   const r = existing || {
@@ -410,12 +437,12 @@ function editRule(id, host = "", ip = "", beforeId = "", block = false) {
   const proxies = outlets().filter(x => x.type === "proxy");
   openEditor(
     id ? "编辑规则" : "添加规则",
-    '<div class="rule-pair">' + field("规则名称", "name", r.name) +
-      select("执行动作", "target", local ? targets() : [...targets(), ...blockActions], r.target) + "</div>" +
+    field("规则名称", "name", r.name) + '<div class="rule-pair">' +
+      (local ? select("访问出口", "target", targets(), r.target) : accessFields(r, "target")) + "</div>" +
       (local ? "" : `<div id="failover" hidden>
-        <label class="checklabel"><input id="auto-backup" type="checkbox" name="auto_backup"> 主线路不可用时自动切换</label>
+        <label class="checklabel"><input id="auto-backup" type="checkbox" name="auto_backup"> 此规则的主出口不可用时切换备用线路</label>
         <div id="backup-choice"></div></div>`) +
-      '<p id="block-note" class="help" hidden>新建阻断排在本机规则之后，编辑保留原位置。仅限制接管的连接，按顺序首条生效。静默丢弃会让应用等待超时。</p>' +
+      '<p id="block-note" class="help" hidden>只禁止命中的新连接。新规则排在本机规则之后，已有规则保留原顺序，前面的放行规则可能优先生效。</p>' +
       '<p class="help"><button type="button" data-action="goto-exits">前往出口管理添加出口</button></p>' +
       '<div class="rule-pair">' + field(
         "域名",
@@ -425,26 +452,24 @@ function editRule(id, host = "", ip = "", beforeId = "", block = false) {
         "每行一个，不带 * 或 URL 路径。中文域名会自动转为 Punycode。",
       ) +
       field("IP 网段", "cidrs", (r.cidrs || []).join("\n"), "textarea", "每行一个 IP 或网段，如 192.0.2.1 或 192.0.2.0/24。") + "</div>" +
-      select("域名匹配", "domain_match", [["suffix", "域名及其子域名"], ["exact", "仅匹配此域名"]], r.domain_match || 'suffix') +
-      (local ? "" : '<div class="rule-pair">' + select("适用场景","scene",[["","所有场景"],...sceneOptions],r.scene) +
-        select("有效期","duration",[["","永久"],["300","5 分钟"],["1800","30 分钟"],["3600","1 小时"],
-          ...(r.expires_at ? [["keep","保留原到期时间 "+date(r.expires_at)]] : [])],r.expires_at ? "keep" : "") + "</div>" +
-        (block ? '<p class="help">下方进程和端口留空将匹配所有应用和端口。保存前请核对范围。</p>' : "")) +
-      `<details id="advanced" ${block || r.use_set || r.processes?.length || r.interface_when || r.strict || r.transport || r.ports?.length || r.geoip?.length || r.geosite?.length ? "open" : ""}><summary>更多条件 · 应用、端口、规则集与网络</summary>` +
-      (local ? "" : select("复用其他规则的地址集合", "use_set", [["","使用本条地址"],...sets], r.use_set) +
-        '<small class="help">引用时请留空本条地址。来源规则停用后仍可复用，修改地址将同步生效。</small>' +
-        select("快速选择应用","recent",[["","手动填写"],["*","所有应用（清空进程限制）"],...(state.config.recent_apps || []).map(p => [p,p])],"") +
-        field("仅限这些进程", "processes", (r.processes || []).join("\n"), "textarea", "每行一个进程名，如 curl 或 chrome.exe。未识别进程时跳过本条。") +
-        field("网络场景 · 网卡名", "interface_when", r.interface_when, "text", "留空始终生效。按系统路由中的网卡切换，如 en0 或 utun4。") +
-        select("生效时机", "absent", [["no","网卡存在时"],["yes","网卡不存在时"]], r.absent ? "yes" : "no") +
-        `<div id="protection"><label class="checklabel"><input type="checkbox" name="strict" ${r.strict ? "checked" : ""}>禁止代理组回退直连</label>` +
-        '</div>') +
+      select("域名匹配", "domain_match", [["suffix", "域名及其子域名"], ["exact", "仅匹配此域名"], ["keyword", "包含指定关键词"]], r.domain_match || 'suffix') +
       '<div class="geo-fields">' +
       field("GEOSITE 域名集合", "geosite", (r.geosite || []).join("\n"), "textarea", "每行一个标签，如 cn、google。") +
       field("GEOIP 地址集合", "geoip", (r.geoip || []).join("\n"), "textarea", "每行一个标签，如 cn、lan。") +
       '</div><label class="checklabel" hidden><input type="checkbox" id="f-no_resolve" name="no_resolve"> 匹配网段和 GEOIP 时跳过 DNS 解析<small class="help">默认仅网段跳过解析。勾选或取消会同时修改两类条件。</small></label>' +
+      (r.scene ? select("适用场景","scene",[["","所有场景"],...sceneOptions],r.scene) : "") +
+      (r.expires_at ? select("有效期","duration",[["keep","保留原到期时间 "+date(r.expires_at)],["","永久"]],"keep") : "") +
+      `<details id="advanced" ${block || r.use_set || r.processes?.length || r.interface_when || r.strict || r.transport || r.ports?.length ? "open" : ""}><summary>更多条件 · 应用、端口和地址引用</summary>` +
+      (local ? "" : select("复用其他规则的地址集合", "use_set", [["","使用本条地址"],...sets], r.use_set) +
+        '<small class="help">引用时请留空本条地址。来源规则停用后仍可复用，修改地址将同步生效。</small>' +
+        select("快速选择应用","recent",[["","手动填写"],["*","所有应用（清空进程限制）"],...(state.config.recent_apps || []).map(p => [p,p])],"") +
+        field("仅限这些进程", "processes", (r.processes || []).join("\n"), "textarea", "每行一个进程名，如 curl 或 chrome.exe。未识别进程时跳过本条。") +
+        (r.interface_when ? field("网卡名", "interface_when", r.interface_when, "text", "留空始终生效。按系统路由中的网卡切换，如 en0 或 utun4。") +
+        select("生效时机", "absent", [["no","网卡存在时"],["yes","网卡不存在时"]], r.absent ? "yes" : "no") : "") +
+        `<div id="protection"><label class="checklabel"><input type="checkbox" name="strict" ${(r.saved_route || r).strict ? "checked" : ""}>仅允许代理线路（拒绝含直连成员的分组）</label>` +
+        '</div>') +
       platformsField(rulePlatforms(r)) +
-      select("传输协议","transport",[["","全部"],["tcp","TCP"],["udp","UDP"]],r.transport) +
+      select("匹配连接协议","transport",[["","全部（TCP 和 UDP）"],["tcp","TCP"],["udp","UDP"]],r.transport) +
       field("目标端口（可选）", "ports", (r.ports || []).join("\n"), "textarea", "留空匹配全部端口。每行一个端口或范围，如 443 或 8000-9000。仅填端口时匹配所有目标。") +
       "</details>" +
       `<label class="checklabel"><input name="enabled" type="checkbox" ${r.enabled ? "checked" : ""}> 启用这条规则</label>`,
@@ -464,12 +489,16 @@ function editRule(id, host = "", ip = "", beforeId = "", block = false) {
       const processes = String(f.get("processes") || "").split("\n").map(v => v.trim()).filter(Boolean);
       if (!processes.length && !f.get("use_set") && !rawDomains.length && !cidrs.length && !geosite.length && !geoip.length && !portText.length)
         valid("domains", "请至少填写一项域名、网段、GEOSITE、GEOIP 或目标端口。");
-      const domains = rawDomains.map(normalizeDomain);
+      const keyword = f.get("domain_match") === "keyword";
+      if (keyword && rawDomains.some(d => !/^(?=.*[A-Za-z0-9])[A-Za-z0-9._-]{1,253}$/.test(d)))
+        valid("domains", "关键词需包含字母或数字，仅支持英文字母、数字、点、下划线和短横线。");
+      const domains = keyword ? rawDomains.map(d => d.toLowerCase()) : rawDomains.map(normalizeDomain);
       if (domains.some((d) => !d))
         valid("domains", "请填写有效域名，不要包含星号或 URL。");
-      if (!id && String(f.get("target")).startsWith("REJECT")) beforeId = state.config.rules[1].id;
-      if (block && f.get("target").startsWith("REJECT") && !await confirmAction("确认阻断范围？",
-        [processes.join("、") || "所有应用",portText.join("、") || "全部端口",...domains,...cidrs].join(" · "),"保存阻断")) return false;
+      const target = selectedAction(f, "target");
+      if (!id && target.startsWith("REJECT")) beforeId = state.config.rules[1].id;
+      if ((block || (existing && !r.target.startsWith("REJECT"))) && target.startsWith("REJECT") && !await confirmAction("确认阻断范围？",
+        [processes.join("、") || "所有应用",portText.join("、") || "全部端口",...domains,...cidrs,...geosite,...geoip,sets.find(([id]) => id === f.get("use_set"))?.[1]].filter(Boolean).join(" · "),"保存阻断")) return false;
       const duration = f.get("duration");
       const backup = f.has("auto_backup") ? f.get("backup") : "";
       if (f.has("auto_backup") && !backup) valid("backup","请选择备用线路，或关闭自动切换。");
@@ -487,20 +516,31 @@ function editRule(id, host = "", ip = "", beforeId = "", block = false) {
           domains: [...new Set(domains)],
           cidrs, geosite, geoip,
           ...(!local && Object.fromEntries(Object.entries({
-            scene:f.get("scene"), expires_at:duration === "keep" ? r.expires_at : duration ? Math.floor(Date.now()/1000)+Number(duration) : 0,
+            scene:f.get("scene") || "", expires_at:duration === "keep" ? r.expires_at : 0,
             processes:processes.length || r.processes ? processes : undefined, use_set:f.get("use_set"),
-            interface_when:String(f.get("interface_when")).trim(), absent:f.get("absent") === "yes",
+            interface_when:String(f.get("interface_when") || "").trim(), absent:f.get("absent") === "yes",
             strict:f.has("strict"), backup:byNode ? "" : backup, backup_node:byNode ? backup.slice(5) : ""
           }).filter(([key,value]) => value || key in r))),
           ...(skipDns.indeterminate || skipDns.parentElement.hidden ? {} : { no_resolve: f.has("no_resolve") }),
           ports: [...new Set(portText.map(p => p.includes("-") ? p : Number(p)))],
           ...(f.get("transport") ? {transport:f.get("transport")} : "transport" in r ? {transport:""} : {}),
-          target: f.get("target"),
+          target,
           enabled: f.has("enabled"),
         },
       });
     },
   );
+  const match = $("#f-domain_match");
+  const domainField = $("#f-domains").parentElement;
+  const originalHint = domainField.querySelector("small").textContent;
+  match.onchange = () => {
+    const keyword = match.value === "keyword";
+    domainField.querySelector("span").textContent = keyword ? "域名关键词" : "域名";
+    domainField.querySelector("small").textContent = keyword
+      ? "每行一个，匹配域名任意位置，不区分大小写。例如 git 也会匹配 digital.example，容易误拦。"
+      : originalHint;
+  };
+  match.onchange();
   if (!local) $("#f-recent").onchange = e => {
     const value = e.target.value;
     if (value) $("#f-processes").value = value === "*" ? "" : value;
@@ -508,22 +548,23 @@ function editRule(id, host = "", ip = "", beforeId = "", block = false) {
   };
   const action = $("#f-target");
   action.onchange = () => {
-    $("#block-note").hidden = !action.value.startsWith("REJECT");
+    $("#block-note").hidden = !action.disabled;
     if (!local) {
-      const outlet = proxies.find(x => x.id === action.value);
+      const outlet = !action.disabled && proxies.find(x => x.id === action.value);
+      const route = r.saved_route || r;
       const toggle = $("#auto-backup");
       const strict = $("[name=strict]");
       $("#protection").hidden = $("#failover").hidden = strict.disabled = toggle.disabled = !outlet;
-      toggle.checked = !!outlet && action.value === r.target && !!(r.backup || r.backup_node);
+      toggle.checked = !!outlet && action.value === route.target && !!(route.backup || route.backup_node);
       function updateBackup() {
         const box = $("#backup-choice");
-        const chosen = $("#f-backup")?.value ?? (r.backup_node ? "node:"+r.backup_node : r.backup);
+        const chosen = $("#f-backup")?.value ?? (route.backup_node ? "node:"+route.backup_node : route.backup);
         box.replaceChildren();
         if (!toggle.checked) return;
         const source = state.config.subscriptions.find(s => s.id === outlet.source);
         const mainNode = outlet.selected_node || outlet.target;
         const pool = state.config.mihomo?.smart_nodes?.[outlet.id];
-        const excluded = new Set([mainNode,...source.excluded_backups || [],...pool || []]);
+        const excluded = new Set([mainNode,outlet.backup_node,...source.excluded_backups || [],...pool || []]);
         const options = [
           ["","请选择备用线路"],
           ...source.nodes.filter(n => !excluded.has(n)).map(n => ["node:"+n, "节点 · "+n]),
@@ -538,7 +579,7 @@ function editRule(id, host = "", ip = "", beforeId = "", block = false) {
       updateBackup();
     }
   };
-  action.onchange();
+  if (!local) bindAccess("target");
   const skipDns = $("#f-no_resolve");
   let noResolve = r.no_resolve;
   skipDns.onchange = () => { noResolve = skipDns.checked; };
@@ -706,10 +747,25 @@ async function previewImport(f) {
       revision: editRevision, name, source_id: f.get("source_id"), kind: kind === "file" ? "yaml" : kind,
       content, include_rules: f.has("include_rules"),
     };
-    const request = { op: "preview_import", ...snapshot };
-    checkImportSize(new window.Blob([JSON.stringify(request)]).size);
-    const { preview } = await api("/api/action", request);
+    function requestPreview() {
+      const request = { op: "preview_import", ...snapshot };
+      checkImportSize(new window.Blob([JSON.stringify(request)]).size);
+      return api("/api/action", request);
+    }
+    let result;
+    try {
+      result = await requestPreview();
+    } catch (error) {
+      if (!error.canSkipDomains) throw error;
+      if (stale()) return false;
+      const retry = await confirmAction("放行域名格式有误", error.message +
+        "。可以跳过格式错误的放行域名并重新预览。被跳过的地址会继续匹配后续规则，阻断规则仍严格校验。", "跳过并重新预览");
+      if (!retry || stale()) return false;
+      snapshot.skip_invalid_domains = true;
+      result = await requestPreview();
+    }
     if (stale()) return false;
+    const { preview } = result;
     if (!preview?.digest) throw new Error("预览结果不完整，请重新预览。");
     const payload = { op: "import", ...snapshot, digest: preview.digest };
     checkImportSize(new window.Blob([JSON.stringify(payload)]).size);
@@ -816,6 +872,7 @@ async function editExit(id, type = "direct") {
           source: requireText(f, "source"),
           target: requireText(f, "target"),
           selections: selection,
+          ...(f.get("outlet_backup") ? {backup_node:f.get("outlet_backup")} : {}),
         });
       return act({
         op: "exit",
@@ -856,7 +913,12 @@ async function editExit(id, type = "direct") {
             ...nodes.map((n) => [n, "节点 · " + n]),
           ],
           target,
-        ) + '<div id="subscription-members"></div>';
+        ) + '<div id="subscription-members"></div>' +
+        select("出口备用节点", "outlet_backup", [
+          ["","不启用"],
+          ...nodes.filter(n => !source.excluded_backups?.includes(n)).map(n => [n,n])
+        ], source?.id === row.source ? row.backup_node : "") +
+        '<small class="help">同一订阅内选择不同节点。出口先尝试备用节点，仍不可用时再按规则切换备用线路。按需每 5 分钟检测，仅影响新连接。</small>';
       capture = bindNodeSelection({ groups }, selection);
     }
     $("#f-source").onchange = updateSource;
@@ -921,18 +983,12 @@ function bindNodeSelection(s, selections) {
 function editFallback() {
   const c = state.config;
   const fallback = c.rules.find((r) => r.kind === "fallback");
-  const options = [...targets(), ...blockActions];
   openEditor(
-    "修改兜底出口",
-    select(
-      "出口",
-      "fallback_target",
-      options,
-      fallback.target,
-    ) +
+    "默认访问策略",
+    accessFields(fallback, "fallback_target") +
       '<p class="help">只影响未命中其他规则的流量。新增或调整出口请前往出口管理。运行中保存后可点击“应用”；停止时下次启动生效。</p>',
     async (f) => {
-      const value = String(f.get("fallback_target"));
+      const value = selectedAction(f, "fallback_target");
       if (value.startsWith("REJECT") && !await confirmAction("开启白名单模式？", "所有未命中前面规则的接管流量都会被阻断。请先检查允许访问的规则。", "确认限制")) return false;
       return act({
         op: "fallback",
@@ -942,6 +998,7 @@ function editFallback() {
       });
     },
   );
+  bindAccess("fallback_target");
 }
 const geoVersion = () => state.geo?.version || "内置离线版";
 async function updateGeo() {
@@ -1034,14 +1091,14 @@ const renderRules = (c) =>
   window.ruleFeature.render(c, { button, esc, targetName });
 
 const renderExits = () =>
-  '<div class="section-head intro"><p class="muted">规则通过出口选择网络路径。多个代理出口可以共用一个订阅。</p>' +
+  '<div class="section-head intro"><p class="muted">规则通过出口选择网络路径。多个订阅出口可以共用一个订阅。</p>' +
   button("网络与更新设置", "settings") +
   "</div>" +
   ["direct", "proxy"]
     .map(
       (type) =>
         '<div class="grid outlets"><div class="section-head"><h2>' +
-        (type === "direct" ? "直连出口" : "代理出口") +
+        (type === "direct" ? "本机网络出口" : "订阅出口") +
         "</h2>" +
         button("添加出口", type === "direct" ? "new-direct" : "new-proxy") +
         "</div>" +
@@ -1055,7 +1112,7 @@ const renderExits = () =>
               esc(
                 type === "direct"
                   ? x.interface === "system" ? "跟随系统网络（含 VPN）" : x.interface === "auto" ? "自动选择网卡" : x.interface || "跟随本地网卡"
-                  : x.target || "尚未选择节点",
+                  : x.target ? x.target + (x.backup_node ? " · 备用 " + x.backup_node : "") : "尚未选择节点",
               ) +
               '</p><p class="muted">' +
               esc(
@@ -1074,10 +1131,10 @@ const renderExits = () =>
 function welcome() {
   return `<section id="welcome" class="first-use">
     <h2>连接第一条线路</h2>
-    <p>Net Route Pro 是免费客户端。线路由你选择的服务商提供。</p>
+    <p>ViaSwitch Pro 是免费客户端。线路由你选择的服务商提供。</p>
     <details><summary>还没有订阅？查看服务商</summary>
       <p>以下为第三方邀请链接，注册或购买后我们可能获得奖励。服务可能收费，顺序不代表排名。也可使用其他服务商。</p>
-      <div class="providers">${[["mojie","魔戒机场"],["linkcube","LinkCube"],["peiqian","赔钱机场"],["kitty","Kitty NetWork"]]
+      <div class="providers">${[["mojie","魔戒机场"],["linkcube","LinkCube"],["peiqian","赔钱机场"],["kitty","Kitty NetWork"],["nanocloud","NanoCloud"]]
         .map(([id,name]) => button(name+' <span>去注册 ↗</span>',"register",id)).join("")}</div>
       <p>在浏览器完成注册后，找到「复制订阅」并选择 Clash 格式，再回到这里粘贴。遇到证书警告请停止访问。</p>
     </details>
@@ -1691,7 +1748,12 @@ document.addEventListener("click", async (e) => {
           )
         )
           await act({ op: "delete", collection, id });
-      } else if (verb === "toggle") await act({ op: "toggle", collection, id });
+      } else if (verb === "toggle") {
+        const rule = state.config.rules.find(r => r.id === id);
+        if (rule?.enabled && rule.target.startsWith("REJECT") &&
+            !await confirmAction("停用禁止访问规则？","停用后将继续匹配其他规则，可能恢复访问。","停用")) return;
+        await act({ op: "toggle", collection, id });
+      }
       else if (verb === "up" || verb === "down")
         await act({ op: "move", direction: verb, collection, id });
     }

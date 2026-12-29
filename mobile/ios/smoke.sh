@@ -11,7 +11,7 @@ print(next(d["udid"] for runtime in sorted(devices, reverse=True)
            if d["name"].startswith("iPhone") and d["state"] == "Shutdown"))')
 trap 'xcrun simctl shutdown "$device" || true' EXIT
 xcrun simctl bootstatus "$device" -b
-xcrun simctl install "$device" build/iphonesimulator/NetRoute.app
+xcrun simctl install "$device" build/iphonesimulator/ViaSwitchPro.app
 app=io.netroute.pro
 pid=$(xcrun simctl launch "$device" "$app" | awk '{print $NF}')
 [[ "$pid" =~ ^[0-9]+$ ]]

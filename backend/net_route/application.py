@@ -399,8 +399,12 @@ class Store:
                 interface = payload.get('interface', '')
                 if interface and not any(row['interface'] == interface and row['id'] not in ('auto', 'system') for row in network_runtime.network_choices()):
                     raise policy.Error('所选兜底网卡已不可用，请重新选择')
-                policy.fallback_rule(c)['target'] = payload['target']
-                policy.fallback_rule(c)['interface'] = interface
+                fallback = policy.fallback_rule(c)
+                if payload['target'] not in access.BLOCK:
+                    fallback.pop('saved_route', None)
+                elif fallback['target'] not in access.BLOCK:
+                    fallback['saved_route'] = {'target': fallback['target']}
+                fallback.update(target=payload['target'], interface=interface)
             elif op == 'settings':
                 if 'history_days' in payload:
                     c['history_days'] = payload['history_days']
@@ -443,6 +447,12 @@ class Store:
                     for key_name in ('ports', 'geoip', 'geosite', 'no_resolve', *access.FIELDS):
                         if key_name in payload['item']:
                             item[key_name] = payload['item'][key_name]
+                    # Keep this machine's previous outlet only as an editor hint, never as an active route.
+                    if old and item['target'] in access.BLOCK:
+                        saved = old.get('saved_route') if old['target'] in access.BLOCK else {
+                            k: old[k] for k in ('target', 'backup', 'backup_node', 'strict') if k in old}
+                        if saved:
+                            item['saved_route'] = saved
                     if route_kind == 'local' and (old is None or old['kind'] != 'local'):
                         raise policy.Error('本机规则只能编辑现有项')
                 else:
@@ -453,6 +463,8 @@ class Store:
                     item['cache'] = old['cache'] if old and old['url'] == item['url'] else 'cache/' + policy.identifier(item['id']) + '-' + digest + '.yaml'
                     if old and old['url'] != item['url']:
                         affected = {o['id'] for o in policy.outlets(c) if o.get('source') == item['id']}
+                        if any(o.get('backup_node') and o['id'] in affected for o in policy.outlets(c)):
+                            raise policy.Error('更换订阅地址前，请先关闭相关出口的备用节点')
                         if any(r.get('backup_node') and r['target'] in affected and r['enabled']
                                and (not r.get('expires_at') or r['expires_at'] > time.time()) for r in c['rules']):
                             raise policy.Error('更换订阅地址前，请先停用相关规则或关闭备用节点，更新后重新选择')
@@ -653,7 +665,7 @@ class Store:
                     # A pre-upgrade snapshot can still contain periodic health checks.
                     rollback = json.loads(raw)
                     if 'proxy-groups' in rollback:
-                        rollback['proxy-groups'] = [group if group['name'].startswith('backup-') else imports.passive_group(group) for group in rollback['proxy-groups']]
+                        rollback['proxy-groups'] = [group if group['name'].startswith(('backup-', 'SUB::exit-')) else imports.passive_group(group) for group in rollback['proxy-groups']]
                     with diagnostics.span(log, 'core_rollback'), self.request('/configs?force=true', {'payload': json.dumps(rollback, ensure_ascii=False)}, 'PUT', timeout=30):
                         pass
                     raise policy.Error('应用未确认，已尝试恢复上次配置；请检查运行状态后重试') from None

@@ -126,10 +126,10 @@ final class Download: NSObject, URLSessionTaskDelegate {
             UserDefaults.standard.set(selected, forKey:"selected")
             let proto = NETunnelProviderProtocol()
             proto.providerBundleIdentifier = Route.tunnelID
-            proto.serverAddress = "Net Route Pro"
+            proto.serverAddress = "ViaSwitch Pro"
             proto.providerConfiguration = ["node": selected, "backup": backup, "generation": try Route.generation()]
             manager.protocolConfiguration = proto
-            manager.localizedDescription = "Net Route Pro"
+            manager.localizedDescription = "ViaSwitch Pro"
             manager.isEnabled = true
             try await manager.saveToPreferences()
             try await manager.loadFromPreferences()
@@ -182,6 +182,7 @@ final class Download: NSObject, URLSessionTaskDelegate {
                             Link("LinkCube", destination: URL(string:"https://linkcube.org/aff.php?aff=7305")!)
                             Link("赔钱机场", destination: URL(string:"https://xn--mes358aby2apfg.com/register?code=gUuh5Pq1&cover=sfw")!)
                             Link("Kitty NetWork", destination: URL(string:"https://kitty.fo/register?invite=NXGF9ZJR")!)
+                            Link("NanoCloud", destination: URL(string:"https://cloud.360buyimg.men/auth/register?code=OmWt31WP")!)
                         }
                         Text("仅导入独立节点，忽略订阅的规则和系统设置。").font(.footnote)
                     }.disabled(model.active)
@@ -189,7 +190,7 @@ final class Download: NSObject, URLSessionTaskDelegate {
                         TextEditor(text: $model.rules).frame(minHeight: 90)
                         Text("每行一条，例如 DIRECT 192.168.0.0/16 或 REJECT ads.example.test UDP 8000-9000。单独指定主备可写 PROXY google.com | JP01 | JP02，使用实际节点名。其余连接走所选节点。").font(.footnote)
                     }.disabled(model.active)
-                }.disabled(model.busy).navigationTitle("Net Route Pro")
+                }.disabled(model.busy).navigationTitle("ViaSwitch Pro")
             }.fileImporter(isPresented: $choosing, allowedContentTypes: [.data]) { result in
                 if case let .success(url) = result { Task { await model.update(file: url) } }
             }.task { await model.load() }

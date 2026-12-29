@@ -10,7 +10,7 @@ from typing import cast
 import time
 from urllib.parse import parse_qs, urlsplit
 import secrets
-from . import policy, performance, http_trace
+from . import policy, performance, http_trace, import_rules
 from . import portable
 from .paths import static_file
 import subprocess
@@ -214,6 +214,8 @@ class Handler(BaseHTTPRequestHandler):
                 message = '操作失败，请检查网络连接或本地文件后重试。'
             self.server.store.event('error', message)
             self.send(502, {'error': message})
+        except import_rules.InvalidForwardDomain as exc:
+            self.send(400, {'error': str(exc), 'can_skip_invalid_domains': True})
         except policy.Error as exc:
             self.send(400, {'error': str(exc)})
         except (ValueError, KeyError, TypeError, StopIteration, AttributeError, RecursionError):

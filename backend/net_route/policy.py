@@ -98,6 +98,9 @@ def validate_outlets(c, root, reserved, pending=None, reading=False):
             raise Error('出口类型或 DNS 模式无效')
         if (key in ('DIRECT', 'CORPORATE') and row['type'] != 'direct') or (key in sources and row['type'] != 'proxy'):
             raise Error('现有出口不能变更类型')
+        if 'backup_node' in row and (row['type'] != 'proxy' or not isinstance(row['backup_node'], str)
+                                     or not row.get('target')):
+            raise Error('请先选择代理出口的主线路')
         if row['type'] == 'direct' and row.get('interface') == 'system' and (row['dns_mode'] != 'interface' or row['dns_servers']):
             raise Error('跟随系统网络出口必须使用自动 DNS，地址留空')
         dns = row['dns_servers']
@@ -163,6 +166,10 @@ def check_backups(c, root, pending=None):
                 access.protect({'proxies': nodes, 'proxy-groups': groups},
                                [dict(strict=True, target='exit-' + outlet['id'])], str)
         names = {r['backup_node'] for r in live if r.get('backup_node') and r['target'] == outlet['id']}
+        if outlet.get('backup_node'):
+            if outlet['backup_node'] in names:
+                raise Error('规则备用节点与出口备用节点重复')
+            names.add(outlet['backup_node'])
         if not names:
             continue
         if key not in cached:
@@ -259,7 +266,7 @@ def validate(c, root, *, pending=None, reading=False):
                 raise Error('指定兜底网卡时出口必须为直连且网卡必须明确')
             continue
         item.setdefault('domain_match', 'suffix')
-        if item['domain_match'] not in ('suffix', 'exact'):
+        if item['domain_match'] not in DOMAIN_MATCHERS:
             raise Error('域名匹配方式无效')
         ports = item.get('ports', [])
         if not isinstance(ports, list) or len(ports) > 100:
@@ -276,7 +283,8 @@ def validate(c, root, *, pending=None, reading=False):
         if not isinstance(item.get('domains'), list) or not (item['domains'] or item.get('cidrs') or ports or item.get('processes') or item.get('use_set')
                                                           or item.get('geosite') or item.get('geoip')):
             raise Error('每条规则至少填写一个域名、IP 网段、地理分类或目标端口')
-        item['domains'] = list(dict.fromkeys(compiler.domain(d) for d in item['domains']))
+        normalize = domain_keyword if item['domain_match'] == 'keyword' else compiler.domain
+        item['domains'] = list(dict.fromkeys(normalize(d) for d in item['domains']))
         import ipaddress
         item['cidrs'] = list(dict.fromkeys(str(ipaddress.ip_network(x, strict=False)) for x in item.get('cidrs', [])))
     if not reading:
@@ -326,8 +334,18 @@ def action(target):
     return target if target in ('DIRECT', 'CORPORATE', *access.BLOCK) else 'SUB::exit-' + target
 
 
+DOMAIN_MATCHERS = {'exact': 'DOMAIN', 'suffix': 'DOMAIN-SUFFIX', 'keyword': 'DOMAIN-KEYWORD'}
+
+
+def domain_keyword(text):
+    # Keywords may span labels or start with a hyphen. Never accept rule delimiters.
+    if not isinstance(text, str) or not re.fullmatch(r'(?=.*[a-zA-Z0-9])[a-zA-Z0-9._-]{1,253}', text):
+        raise Error('域名关键词需包含字母或数字，仅支持英文字母、数字、点、下划线和短横线')
+    return text.lower()
+
+
 def predicates_for(item):
-    matcher = 'DOMAIN' if item.get('domain_match') == 'exact' else 'DOMAIN-SUFFIX'
+    matcher = DOMAIN_MATCHERS[item.get('domain_match', 'suffix')]
     for domain in item['domains']:
         yield {'matcher': matcher, 'value': domain}
     for cidr in item.get('cidrs', []):
@@ -537,11 +555,21 @@ def compile(c, root, interface, servers, secret, *, active=None, compact_domains
                                   if not group['name'].startswith('backup-')]
     backups = {r['target_action']: r for r in ordered if 'target_action' in r}
     node_names = {}
-    if any(r['backup_node'] for r in backups.values()):
+    exit_backups = {action(o['id']): (o['id'], o['backup_node']) for o in outlets(c)
+                    if o['id'] in used and o.get('backup_node')}
+    if exit_backups or any(r['backup_node'] for r in backups.values()):
         for proxy in result['proxies']:
             match = re.match(r'^([a-z][a-z0-9_-]*):n[0-9]+ (.*)$', proxy['name'])
             if match:
                 node_names[match.groups()] = proxy['name']
+    # Rebuild managed failover after passive subscription normalization, including network refreshes.
+    for group in result['proxy-groups']:
+        if group['name'] in exit_backups:
+            secondary = node_names.get(exit_backups[group['name']])
+            if not secondary:
+                raise Error('运行配置缺少出口备用节点，请重新应用')
+            group.update(type='fallback', interval=300, lazy=True, url='https://www.gstatic.com/generate_204',
+                         proxies=[group['proxies'][0], secondary])
     access.protect(result, available, action)
     # Defer OS process lookups until a process predicate actually needs them.
     result['find-process-mode'] = 'strict'

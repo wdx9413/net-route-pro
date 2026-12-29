@@ -49,7 +49,7 @@ public final class Tunnel extends VpnService {
         nm.createNotificationChannel(new NotificationChannel("vpn","代理连接",NotificationManager.IMPORTANCE_LOW));
         PendingIntent show=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);
         startForeground(1,new Notification.Builder(this,"vpn").setSmallIcon(android.R.drawable.stat_sys_upload_done)
-            .setContentTitle("Net Route Pro").setContentText("正在接管网络 · 点此管理").setContentIntent(show).setOngoing(true).build());
+            .setContentTitle("ViaSwitch Pro").setContentText("正在接管网络 · 点此管理").setContentIntent(show).setOngoing(true).build());
         String index=intent.getIntExtra("node",-1)+":"+intent.getIntExtra("backup",-1);
         timer.postDelayed(()->{status="启动超时，请检查订阅"; disconnect();},15000);
         new Thread(()->connect(index,intent.getStringExtra("generation")),"route").start();
@@ -70,7 +70,7 @@ public final class Tunnel extends VpnService {
             try (BufferedReader reader=output(p)) {
                 if (!"waiting".equals(reader.readLine())) throw new IOException();
                 // Keep the core's own upstream sockets outside this VPN.
-                Builder builder=new Builder().setSession("Net Route Pro").setMtu(1400)
+                Builder builder=new Builder().setSession("ViaSwitch Pro").setMtu(1400)
                     .addAddress("198.18.0.1",30).addAddress("fdfe:dcba:9876::1",126)
                     .addRoute("0.0.0.0",0).addRoute("::",0).addDnsServer("198.18.0.2")
                     .addDisallowedApplication(getPackageName());

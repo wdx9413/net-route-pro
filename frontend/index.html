@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="color-scheme" content="light" />
-    <title>规则列表 · net-route-pro</title>
+    <title>规则列表 · ViaSwitch Pro</title>
     <link rel="stylesheet" href="/style.css" />
     <script src="/rules.js" defer></script>
     <script src="/logs.js" defer></script>
@@ -20,7 +20,7 @@
           <path d="M8 24 24 8M10 8h14v14" fill="none" stroke="white" stroke-width="3" />
           <circle cx="8" cy="24" r="3" fill="#8affcd" />
         </svg>
-        <span id="product-name">Net Route Pro</span>
+        <span id="product-name">ViaSwitch Pro</span>
       </a>
       <nav aria-label="主要导航">
         <a href="#rules" data-page="rules" title="规则列表" aria-label="规则列表" data-short="规则"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5"/></svg>规则列表</a>
@@ -65,7 +65,7 @@
           <h2>配置与生效</h2>
           <p>规则从上到下匹配，可按平台分别启用。运行时点击“应用”更新新连接，停止时下次启动读取保存的配置。系统 VPN 路由或 DNS 变化时会尝试自动更新。</p>
           <p>在「外部订阅」导入 YAML 或节点链接。默认只取节点和分组，勾选导入规则后可预览规则顺序与兜底变化。</p>
-          <p>在「规则列表」填写域名或网段，选择出口或拒绝访问。「更多条件」可指定应用、端口和网络场景。第一条命中的规则生效，未命中时使用末尾的兜底出口。地理数据库随应用提供，可在「网络与更新设置」手动更新。</p>
+          <p>在「规则列表」填写域名、网段、GEOSITE 或 GEOIP，选择「允许访问」并指定出口，或选择「禁止访问」。「更多条件」可指定应用、端口和连接协议。第一条命中的规则生效，未命中时使用末尾的默认访问策略。地理数据库随应用提供，可在「网络与更新设置」手动更新。</p>
           <h2>检测与排查</h2>
           <p>设置备用出口后，核心按需定期检测候选出口。查看日志、打开网络检测页和刷新统计只读取本机记录。</p>
         </section>
