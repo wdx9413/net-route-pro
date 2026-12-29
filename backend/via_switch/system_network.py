@@ -250,12 +250,8 @@ def _route_conflict(cidr, left, right):
 def _snapshot_windows(interface, servers):
     """Capture Windows active routes, adapter DNS, and effective NRPT policies."""
     from .network_runtime import command, PreflightError
-    script = r"""
-$ifaces=@{}; Get-NetIPInterface -ErrorAction Stop | ForEach-Object { $ifaces[([string]$_.InterfaceIndex+'|'+[string]$_.AddressFamily)]=$_.InterfaceMetric }
-$routes=@(Get-NetRoute -ErrorAction Stop | Where-Object { $_.State -eq 'Alive' -and $_.InterfaceAlias } | ForEach-Object {
-  $key=[string]$_.InterfaceIndex+'|'+[string]$_.AddressFamily
-  [pscustomobject]@{cidr=$_.DestinationPrefix; interface=$_.InterfaceAlias; gateway=$_.NextHop; metric=([int]$_.RouteMetric+[int]$ifaces[$key])}
-})
+    from .platforms import windows
+    script = windows.ROUTE_QUERY + r"""
 $dns=@(Get-DnsClientServerAddress -ErrorAction Stop | Where-Object { $_.ServerAddresses -and $_.InterfaceAlias } | ForEach-Object {
   [pscustomobject]@{interface=$_.InterfaceAlias; servers=@($_.ServerAddresses)}
 })

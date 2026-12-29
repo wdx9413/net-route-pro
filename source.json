@@ -38,7 +38,7 @@
     "backend/via_switch/platforms/common.py": "0ba1568077410c00b05b44a779c510378ebdf65772d6a0e8e3cf903dacdc6cf6",
     "backend/via_switch/platforms/macos.py": "08a3b412696a1be0edf2e1624df5085eda31a22969ffcf0f91edecebc4aa0dbf",
     "backend/via_switch/platforms/macos_processes.py": "d0ffd029dfde4ff9154efbef83db93edd3b3912456bedffbe7513ba9e395306b",
-    "backend/via_switch/platforms/windows.py": "90a7af836c5e5ff834b02a2e3c9bb83d90083bdf745fdc1284eefbac520a3117",
+    "backend/via_switch/platforms/windows.py": "456cdb88fea99fc4b2efeefbb1b025678e03c74e0bc0d14f412d16c78c659203",
     "backend/via_switch/policy.py": "395d8f3f8b8ae21e8f14403585726c4f7b05c5017818ec7a41e610a9e9230019",
     "backend/via_switch/portable.py": "23739b657a4181b50e96a25a76afe0b28f32acfee99591cd01a6d6ac8326c41f",
     "backend/via_switch/probe_core.py": "9e2d202223c74026ec00a2fff9fab27b93bfb5655b8f4ac66c399ef85bcb5b83",
@@ -47,7 +47,7 @@
     "backend/via_switch/shadowrocket_export.py": "409d751af84e7ae38c75d037cfd7e7cd7a9a38a5cb08a326d3ff2d9634634bed",
     "backend/via_switch/share_links.py": "68cbbab7237534c5f474602f6280821d8d5c2b0dca5fbfb975b005decbd2ef23",
     "backend/via_switch/subscriptions.py": "466c6a28a6838a0a50a52d5b84e294d4b46f2dfcb155ff4b44cd80ab1b49f139",
-    "backend/via_switch/system_network.py": "c79ba4a17b24e64d7c4b925854823473b968168dabf793d843916db33055025e",
+    "backend/via_switch/system_network.py": "00fb98c3c8d20669b06793a396e99a9670716f616628acc4cc658fcc65a59b65",
     "backend/via_switch/web_server.py": "4d03f6b26710d4d8776b28f5c80697dfc022597cc5936afb124c746c7a1be3a1",
     "data/cores/LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
     "data/cores/NOTICE": "b11c75c435fb477461f74f1cb83e12d9909ca1617dcbef6344fa1ba8ef864a3b",
@@ -110,7 +110,8 @@
     "screenshots/vpn.png": "633ef9cc7f5d60d7c45dbf288ba9b6ca742eefc14e4f759c88f0d5b8d5a9d7d5",
     "scripts/build_desktop.py": "2fc64cc0e08d95a99c65edd94474b875899293f9df5bc8538c09264d93aea260",
     "scripts/package_pro.py": "9fecbe1299c3d5330f4213951efd846ea58eb5d0c3256ec86ef4ff26ecb40009",
-    "tests/backend/test_desktop.py": "1c639c432f77147868fb7a2fe3f19cb1822587202048542a65f3d76f656f54bd"
+    "tests/backend/test_desktop.py": "1c639c432f77147868fb7a2fe3f19cb1822587202048542a65f3d76f656f54bd",
+    "tests/backend/test_windows_routes.py": "c6ee1c98d167dd36cbd084f331084b8d6be47bb2ab667071e0ff50399b3a7856"
   },
   "geo_blobs": {
     "GeoIP.dat": "22c125b9cc342a6140467c35053bbed44407cbbf",
