@@ -30,7 +30,7 @@ PROXY example.test
 
 ## 开发与验证
 
-使用 Go 1.25、JDK 17、Android SDK 35 及对应 Build Tools。设置 ANDROID_HOME 后，在仓库根目录运行以下命令。Android 应用 ID 为 `io.viaswitch.pro`。签名目录默认为 `~/.via-switch-pro/signing/android`。如需沿用已有密钥，签名前将 `VIASWITCH_SIGN_DIR` 指向存有 `release.p12` 和 `password` 的目录。目录不存在时脚本会创建新密钥。请分别离线备份密钥和口令，后续覆盖安装需继续使用同一密钥。
+使用 Go 1.25、JDK 17、Android SDK 35 及对应 Build Tools。设置 ANDROID_HOME 后，在仓库根目录运行以下命令。Android 应用 ID 为 `io.viaswitch.pro`。自行签名时，请准备好 `release.p12` 和 `password`。脚本优先使用 `VIASWITCH_SIGN_DIR` 指定的绝对路径，其次查找仓库根目录下的 `private/signing/android/`，最后查找 `~/.via-switch-pro/signing/android/`。公开源码不含密钥。可用 `mobile/android/sign.sh --print-sign-dir` 确认目录。所选目录缺少文件时会停止，不会自动生成新密钥。请分别离线备份密钥和口令，后续覆盖安装需继续使用同一密钥。
 
 ```sh
 (cd mobile/core && go test -tags with_gvisor ./...)
