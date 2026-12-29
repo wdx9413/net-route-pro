@@ -2,7 +2,7 @@ import NetworkExtension
 
 @objc(PacketTunnelProvider)
 final class PacketTunnelProvider: NEPacketTunnelProvider {
-    private let queue = DispatchQueue(label:"io.netroute.tunnel")
+    private let queue = DispatchQueue(label:"io.viaswitch.tunnel")
     private var reader: DispatchSourceRead?
     private var writer: DispatchSourceWrite?
     private var buffer = [UInt8](repeating: 0, count: 65540)
@@ -33,7 +33,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         var fds = [Int32](repeating: -1, count: 2)
         guard socketpair(AF_UNIX, SOCK_DGRAM, 0, &fds) == 0 else { throw Route.Failure.invalid }
         let fd = fds[0]
-        guard fcntl(fd,F_SETFL,O_NONBLOCK) == 0, NRStart(&path,Int32(index),fds[1],Int32(profile["backup"] as? Int ?? -1)) == 0 else {
+        guard fcntl(fd,F_SETFL,O_NONBLOCK) == 0, VSStart(&path,Int32(index),fds[1],Int32(profile["backup"] as? Int ?? -1)) == 0 else {
             close(fd); close(fds[1]); throw Route.Failure.invalid
         }
         socketFD = fd
@@ -95,7 +95,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 self.reader?.cancel()
                 self.reader = nil
                 self.socketFD = -1
-                NRStop()
+                VSStop()
             }
             completionHandler()
         }

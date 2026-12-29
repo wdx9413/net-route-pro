@@ -11,7 +11,7 @@ from .paths import default_config
 def run(args):
     path = Path(args.config).expanduser().resolve()
     if args.command == 'init':
-        c = json.loads(files('net_route.assets').joinpath('default.json').read_text(encoding='utf-8'))
+        c = json.loads(files('via_switch.assets').joinpath('default.json').read_text(encoding='utf-8'))
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         with portable.exclusive(path) as f:
             json.dump(c, f, ensure_ascii=False, indent=2)

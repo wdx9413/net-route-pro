@@ -68,7 +68,7 @@ def capture(state, core_pid, snapshot, query):
         if not isinstance(interface, str) or not interface or interface in ('auto', 'system'):
             raise ValueError('Physical interface unavailable')
         # The control must not follow our own TUN by accident.
-        if interface.startswith(('utun', 'tun', 'tap')) or interface == 'net-route-tun':
+        if interface.startswith(('utun', 'tun', 'tap')) or interface == 'via-switch-tun':
             raise ValueError('Physical interface unavailable')
         servers = [s for s in compiler.usable_dns_servers(network.get('servers')) if ':' not in s][:2]
         if portable.is_darwin():

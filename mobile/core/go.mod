@@ -1,4 +1,4 @@
-module netroute/mobile
+module viaswitch/mobile
 
 go 1.25.0
 

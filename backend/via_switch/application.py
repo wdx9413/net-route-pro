@@ -349,7 +349,7 @@ class Store:
                 if path.exists():
                     data = imports.subscription(path.read_bytes())
                     source['nodes'] = [n['name'] for n in data['proxies']]
-                    source['quota'] = imports.usage(data.get('x-net-route-quota'))
+                    source['quota'] = imports.usage(data.get('x-via-switch-quota'))
                     source['preferences'] = saved.get(source['id'], {})
                     source['excluded_backups'] = sorted(set(source['nodes']) - policy.independent_nodes(data))
                     for outlet in visible['outlets']:
@@ -573,7 +573,7 @@ class Store:
         context = self.state / 'network.json'
         if running:
             if not context.exists():
-                raise policy.Error('缺少运行网络记录，请停止后重新启动 net-route')
+                raise policy.Error('缺少运行网络记录，请停止后重新启动 via-switch')
             previous = json.loads(context.read_text(encoding='utf-8'))
             if previous['network'] != c['network'] or previous['dns'] != c['dns'] or previous['mihomo'] != c['mihomo']:
                 raise policy.Error('网络、DNS 或端口配置已变化，请停止后重新启动以应用')
@@ -649,8 +649,8 @@ class Store:
             # Never use an unpaired or partially written snapshot as rollback data.
             same = False
             if confirmed:
-                old.pop('x-net-route-system', None)
-                same = old == {k: v for k, v in plan.result.items() if k != 'x-net-route-system'}
+                old.pop('x-via-switch-system', None)
+                same = old == {k: v for k, v in plan.result.items() if k != 'x-via-switch-system'}
             if same:
                 log.write('core_reload_skipped', reason='unchanged')
             else:
@@ -672,9 +672,9 @@ class Store:
             context_path = self.state / 'network.json'
             if context_path.exists():
                 context = json.loads(context_path.read_text(encoding='utf-8'))
-                context['system'] = plan.result.get('x-net-route-system')
+                context['system'] = plan.result.get('x-via-switch-system')
                 context.update(interface=plan.interface, servers=plan.servers,
-                               expires_at=plan.result.get('x-net-route-expiry', 0))
+                               expires_at=plan.result.get('x-via-switch-expiry', 0))
                 private_write(context_path, json.dumps(context, ensure_ascii=False).encode())
             self.mark_applied(plan.config, plan.result, applied['fingerprint'] if applied else None)
         if same:
@@ -704,12 +704,12 @@ class Store:
                 # network; skip it here to avoid a redundant core invocation.
                 self.check(plan.result, plan.config['mihomo']['binary'])
             context = {'network': plan.config['network'], 'dns': plan.config['dns'], 'mihomo': plan.config['mihomo'],
-                       'interface': plan.interface, 'servers': plan.servers, 'system': plan.result.get('x-net-route-system')}
+                       'interface': plan.interface, 'servers': plan.servers, 'system': plan.result.get('x-via-switch-system')}
             return Prepared(plan, context, policy.fingerprint(plan.config, self.root))
 
     def record_running(self, prepared):
         self._runtime_controller_port = prepared.plan.config['mihomo']['controller_port']
-        context = {**prepared.context, 'expires_at': prepared.plan.result.get('x-net-route-expiry', 0), 'runtime_id': secrets.token_hex(12),
+        context = {**prepared.context, 'expires_at': prepared.plan.result.get('x-via-switch-expiry', 0), 'runtime_id': secrets.token_hex(12),
                    'proxy_run_id': diagnostics.current_run_id()}
         with self.transaction():
             self.mark_applied(prepared.plan.config, prepared.plan.result, prepared.fingerprint)

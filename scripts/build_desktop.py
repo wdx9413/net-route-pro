@@ -11,12 +11,12 @@ from pathlib import Path
 from package_pro import ROOT, prepare, public_defaults, verify
 
 sys.path[:0] = [str(ROOT), str(ROOT/'backend')]
-from net_route import core_manager
+from via_switch import core_manager
 
 from desktop.launch import icon_image
 
 WINDOWS = sys.platform == 'win32'
-NAME = 'NetRoutePro' if WINDOWS else 'ViaSwitchPro'
+NAME = 'ViaSwitchPro'
 
 
 def stage(base):
@@ -38,7 +38,7 @@ def stage(base):
         if path.is_file():
             verify(path.name, path.read_bytes())
     # Only the unprivileged UI uses these styles. Keep verifying and shipping them.
-    ui_styles = {dest/'panel.css', base/'net_route_frontend/style.css'}
+    ui_styles = {dest/'panel.css', base/'via_switch_frontend/style.css'}
     digest = hashlib.sha256()
     for path in sorted(base.rglob('*')):
         if path.is_file() and path not in ui_styles:
@@ -56,15 +56,15 @@ def build():
         icon = 'icon.ico' if WINDOWS else 'icon.icns'
         icon_image().save(base/icon)
         command = [sys.executable, '-I', '-m', 'PyInstaller', '--clean', '--onedir', '--windowed',
-                   '--name', NAME, '--icon', icon, '--hidden-import', 'net_route_frontend',
-                   '--hidden-import', 'net_route.assets', '--exclude-module', 'numpy', '--exclude-module', 'tkinter']
+                   '--name', NAME, '--icon', icon, '--hidden-import', 'via_switch_frontend',
+                   '--hidden-import', 'via_switch.assets', '--exclude-module', 'numpy', '--exclude-module', 'tkinter']
         for path in base.rglob('*'):
             if path.is_file() and path.suffix not in ('.py', '.ico', '.icns'):
                 command.extend(['--add-data', str(path) + ':' + path.parent.relative_to(base).as_posix()])
         if WINDOWS:
             command += ['--hidden-import', 'pystray._win32', '--hidden-import', 'win32timezone']
         else:
-            command += ['--hidden-import', 'pystray._darwin', '--osx-bundle-identifier', 'io.netroute.pro']
+            command += ['--hidden-import', 'pystray._darwin', '--osx-bundle-identifier', 'io.viaswitch.pro']
         env = {k:v for k,v in os.environ.items() if k not in ('PYTHONPATH','PYTHONHOME')}
         subprocess.run(command + ['entry.py'], cwd=base, check=True, env=env)
         bundle = base/'dist'/(NAME if WINDOWS else NAME+'.app')

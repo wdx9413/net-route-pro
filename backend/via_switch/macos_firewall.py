@@ -1,4 +1,4 @@
-"""Register net-route-pro with the macOS Application Firewall using a stable name."""
+"""Register via-switch-pro with the macOS Application Firewall using a stable name."""
 
 import filecmp
 import os
@@ -15,8 +15,8 @@ OSASCRIPT = '/usr/bin/osascript'
 SETTINGS_BUNDLE_ID = 'com.apple.systempreferences'
 SETTINGS_URL = 'x-apple.systempreferences:com.apple.Network-Settings.extension'
 ACTIVATE_SETTINGS = f'tell application id "{SETTINGS_BUNDLE_ID}" to activate'
-CORE_NAME = 'net-route-pro'
-SYSTEM_CORE_DIR = Path('/Library/Application Support/net-route-pro')
+CORE_NAME = 'via-switch-pro'
+SYSTEM_CORE_DIR = Path('/Library/Application Support/via-switch-pro')
 
 
 class FirewallError(ValueError):
@@ -34,14 +34,14 @@ def stage_core(source, runtime_dir):
     """Copy the verified core to a stable executable the firewall can address."""
     source = Path(source)
     if not source.is_file():
-        raise FirewallError(f'net-route-pro 核心不存在：{source}')
+        raise FirewallError(f'via-switch-pro 核心不存在：{source}')
     destination, system_wide = core_destination(runtime_dir)
     if destination.parent.is_symlink():
-        raise FirewallError(f'拒绝使用指向其他位置的 net-route-pro 核心目录：{destination.parent}')
+        raise FirewallError(f'拒绝使用指向其他位置的 via-switch-pro 核心目录：{destination.parent}')
     if destination.is_symlink():
-        raise FirewallError(f'拒绝使用指向其他位置的 net-route-pro 核心：{destination}')
+        raise FirewallError(f'拒绝使用指向其他位置的 via-switch-pro 核心：{destination}')
     if destination.exists() and not destination.is_file():
-        raise FirewallError(f'net-route-pro 核心路径不是普通文件：{destination}')
+        raise FirewallError(f'via-switch-pro 核心路径不是普通文件：{destination}')
     mode = 0o755 if system_wide else 0o700
     if destination.is_file() and filecmp.cmp(source, destination, shallow=False):
         if system_wide:
@@ -108,7 +108,7 @@ def allow(binary, refresh=False):
         _run('--add', str(binary))
     _run('--unblockapp', str(binary))
     if application_state(binary) != 'allowed':
-        raise FirewallError('net-route-pro 的防火墙放行规则未生效')
+        raise FirewallError('via-switch-pro 的防火墙放行规则未生效')
     return True, True
 
 

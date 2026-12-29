@@ -25,7 +25,7 @@ def stop_orphaned_core(runtime_dir, before_stop=None):
         listing = subprocess.run(['/bin/ps', '-axo', 'pid=,command='], capture_output=True,
                                 text=True, timeout=10, check=True)
     except (OSError, subprocess.SubprocessError) as exc:
-        raise RuntimeError('无法检查上次 net-route-pro 核心进程；为避免误停其他代理，本次启动已取消') from exc
+        raise RuntimeError('无法检查上次 via-switch-pro 核心进程；为避免误停其他代理，本次启动已取消') from exc
 
     owned_pids = []
     for row in listing.stdout.splitlines():
@@ -40,7 +40,7 @@ def stop_orphaned_core(runtime_dir, before_stop=None):
             continue
         if not any(_under_root(executable, root) for root in core_roots):
             continue
-        if executable.name != 'net-route-pro' and not executable.name.startswith('mihomo'):
+        if executable.name != 'via-switch-pro' and not executable.name.startswith('mihomo'):
             continue
         if any(char.isspace() for char in executable.name):
             continue
@@ -49,7 +49,7 @@ def stop_orphaned_core(runtime_dir, before_stop=None):
     if owned_pids and before_stop is not None:
         before_stop()
     elif owned_pids and not (runtime / 'dns-recovery.json').is_file():
-        raise RuntimeError('发现上次 net-route-pro 核心，但 DNS 恢复记录缺失；为避免停止后断网，本次不自动清理')
+        raise RuntimeError('发现上次 via-switch-pro 核心，但 DNS 恢复记录缺失；为避免停止后断网，本次不自动清理')
 
     for pid in owned_pids:
         try:
@@ -57,7 +57,7 @@ def stop_orphaned_core(runtime_dir, before_stop=None):
         except ProcessLookupError:
             continue
         except OSError as exc:
-            raise RuntimeError('发现上次 net-route-pro 核心进程，但无法安全停止；请检查系统权限后重试') from exc
+            raise RuntimeError('发现上次 via-switch-pro 核心进程，但无法安全停止；请检查系统权限后重试') from exc
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
             try:
@@ -65,10 +65,10 @@ def stop_orphaned_core(runtime_dir, before_stop=None):
             except ProcessLookupError:
                 break
             except OSError as exc:
-                raise RuntimeError('无法确认上次 net-route-pro 核心是否已停止；为避免重复接管网络，本次启动已取消') from exc
+                raise RuntimeError('无法确认上次 via-switch-pro 核心是否已停止；为避免重复接管网络，本次启动已取消') from exc
             time.sleep(0.1)
         else:
-            raise RuntimeError('上次 net-route-pro 核心未能在 5 秒内停止；请检查运行日志后重试')
+            raise RuntimeError('上次 via-switch-pro 核心未能在 5 秒内停止；请检查运行日志后重试')
     return bool(owned_pids)
 
 

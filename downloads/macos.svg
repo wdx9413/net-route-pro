@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="196" height="56" viewBox="0 0 196 56" role="img">
+  <title>下载 Mac（Apple 芯片 · DMG）</title>
+  <rect width="196" height="56" rx="10" fill="#24292f"/>
+  <path d="M27 17v15m-6-6 6 6 6-6m-16 6v5h20v-5" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <g font-family="system-ui, sans-serif" fill="white">
+    <text x="50" y="25" font-size="16" font-weight="600">下载 Mac</text>
+    <text x="50" y="43" font-size="12" opacity=".9">Apple 芯片 · DMG</text>
+  </g>
+</svg>

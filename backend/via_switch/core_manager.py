@@ -16,7 +16,7 @@ from pathlib import Path
 from . import subscriptions as imports
 from . import policy, paths, portable
 LIMIT = 100 * 1024 * 1024
-MANIFEST = json.loads(files('net_route.assets').joinpath('cores.json').read_text(encoding='utf-8'))
+MANIFEST = json.loads(files('via_switch.assets').joinpath('cores.json').read_text(encoding='utf-8'))
 
 
 def target():
@@ -36,7 +36,7 @@ def location(root):
 def bundled_location():
     """Read an installed bundle, or the source checkout's tracked core assets."""
     try:
-        root = Path(files('net_route_cores'))
+        root = Path(files('via_switch_cores'))
     except ModuleNotFoundError:
         source = paths.source_root()
         if source is None:
@@ -59,7 +59,7 @@ def resolve(binary, root):
             path = bundled
             receipt = path.with_suffix('.receipt.json')
     if not path.is_file() or not receipt.is_file():
-        raise policy.Error('内置核心缺失，请重新安装完整 net-route 包或克隆完整源码')
+        raise policy.Error('内置核心缺失，请重新安装完整 via-switch 包或克隆完整源码')
     expected = json.loads(receipt.read_text(encoding='utf-8'))
     if expected.get('archive_sha256') != MANIFEST['assets'][target()]['sha256'] or hashlib.sha256(path.read_bytes()).hexdigest() != expected.get('binary_sha256'):
         raise policy.Error('核心文件校验失败，请恢复已校验的内置核心或重新安装完整包')

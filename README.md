@@ -1,14 +1,20 @@
 # ViaSwitch Pro
 
+[![下载 Windows（x64 · EXE）](downloads/windows.svg)](https://github.com/wdx9413/via-switch-pro/releases/latest/download/ViaSwitchPro-Setup.exe)
+[![下载 Mac（Apple 芯片 · DMG）](downloads/macos.svg)](https://github.com/wdx9413/via-switch-pro/releases/latest/download/ViaSwitchPro-darwin-arm64.dmg)
+[![下载 Android（ARM64 · APK）](downloads/android.svg)](https://github.com/wdx9413/via-switch-pro/releases/latest/download/ViaSwitchPro-arm64.apk)
+
+[全部版本](https://github.com/wdx9413/via-switch-pro/releases) · [校验下载文件](#校验下载文件) · [从源码构建](BUILD.md)
+
+安装包发布后，按钮可直接下载最新正式版。若发布页为空，请先从源码构建。
+
 **已经在用公司 VPN，也可以按网站分流。** 让公司内网跟随系统路由和分域 DNS，Google、ChatGPT、Claude 走指定节点，国内网站直连。浏览器、终端和桌面应用共用一张规则表。
 
 ViaSwitch Pro 是免费开源的分流客户端，项目源码采用 [GPL-3.0](LICENSE) 许可。网络核心使用开源的 Mihomo，通过 System TUN 接管流量。第三方订阅可能收费。公司 VPN 是否可以同时使用，取决于它下发的路由、DNS 和组织的安全策略。
 
-**[下载 Windows、Mac 和 Android 安装包及校验文件](https://github.com/wdx9413/via-switch-pro/releases/latest)**
-
 两个桌面版本都内置 Python、Mihomo 和地理数据库。请自备有权使用的订阅或节点。截图使用示例数据，演示节点无法连接外网。
 
-[手机使用和分流示例](mobile/README.md) · [从源码构建](BUILD.md) · [查看发布源码](https://github.com/wdx9413/via-switch-pro/tags)
+[手机使用和分流示例](mobile/README.md) · [查看发布源码](https://github.com/wdx9413/via-switch-pro/tags)
 
 Android 支持导入 Clash 订阅、测速选线和主备切换。iPhone 提供源码，暂不分发安装包。
 
@@ -18,14 +24,14 @@ Android 支持导入 Clash 订阅、测速选线和主备切换。iPhone 提供�
 
 ## 安装与升级
 
-旧版发布附件可能仍以 NetRoute 开头，请按下载页的实际文件名安装和校验。macOS 从旧版升级时，先关闭旧版的登录启动并完全退出，移走旧的 NetRoutePro.app 后再打开新应用。两者共用后台服务和用户配置，请勿同时启动。
+从旧品牌迁移时，先备份配置和订阅，关闭旧版的登录启动和 TUN，确认网络恢复后退出。按旧版说明卸载其后台服务和应用，再安装 ViaSwitch Pro。新版使用独立的配置目录，不会自动读取旧数据。Android 需要重新安装并导入订阅。
 
 | 系统 | 安装步骤 |
 | --- | --- |
 | Windows x64 | 运行 `ViaSwitchPro-Setup.exe`，按提示授权。安装后从桌面或开始菜单打开。需要 Microsoft Edge WebView2 Runtime。 |
 | macOS（Apple 芯片） | 打开 DMG，将 ViaSwitch Pro 拖入「应用程序」，从「应用程序」启动。 |
 
-**升级时**先在窗口或托盘里选择「完全退出」，等网络恢复后再覆盖安装。无需先卸载。升级会保留你的订阅和自定义规则。升级后请按本机规则列表核对原有出口和兜底。
+**升级已安装的 ViaSwitch Pro 时**，先在窗口或托盘里选择「完全退出」，等网络恢复后再覆盖安装。无需先卸载。升级会保留你的订阅和自定义规则。升级后请按本机规则列表核对原有出口和兜底。
 
 Windows 安装包没有发布者数字签名。Mac 应用只有本地签名，未经 Apple 公证。若系统提示无法验证开发者，请先[核对下载文件](#校验下载文件)，阅读 [Apple 安全说明](https://support.apple.com/zh-cn/102445)，确认信任来源后再决定是否打开。若提示恶意软件或文件损坏，请停止安装。
 
@@ -50,7 +56,7 @@ Linux 桌面版关闭窗口即退出。登录时打开只会启动应用。窗�
 
 - **保存并开启 TUN**　把节点和分组保存到「通用外网」，沿用本机规则。按系统提示授权后查看代理状态。启动失败时订阅仍保留，可以换节点后再开启。
 - **仅保存**　先不接管网络。可在「分组与节点」测速，再去「出口管理」调整。默认对前 4 个候选各测 3 次 Google 204，从全部成功的节点中选择中位延迟最低的。取消「测速选节点」则按订阅顺序选择。两种方式都会跳过常见的流量提示、依赖其他代理或关闭证书校验的节点，不保证最快或一定可用。
-- **暂时跳过**　以后可在「外部订阅 → 开始引导」重新进入。跳过或完成快速导入后，应用在本机 `~/.net-route-pro/config.json` 中记录 `setup_done`。Windows 的用户目录为 `%USERPROFILE%`。已有订阅不会被引导替换。
+- **暂时跳过**　以后可在「外部订阅 → 开始引导」重新进入。跳过或完成快速导入后，应用会在[本机配置文件](#配置文件位置)中记录 `setup_done`。已有订阅不会被引导替换。
 
 有本地文件、配置文本或单个节点链接时，点「其他导入方式」。选择 UTF-8 YAML 或每行一条的 `vless://`、`hy2://`、`hysteria2://`、`trojan://`、`ss://` 链接。Mieru 请用 Clash YAML。只导入可信来源。
 
@@ -172,7 +178,14 @@ Linux 桌面版关闭窗口即退出。登录时打开只会启动应用。窗�
 - **修改规则后仍走旧线路**　点击「应用」，重新建立连接。在「日志记录 → 连接」检查是否有更靠前的规则已经命中。
 - **异常退出后无法联网**　先停止 TUN，退出其他代理，在应用空闲时点击「恢复网络」。请保留恢复记录。Windows 后台网络服务可在窗口退出后继续运行，覆盖安装时由安装器处理。
 
-配置与缓存保存在 Windows 的 `%USERPROFILE%\.net-route-pro\` 或 macOS 的 `~/.net-route-pro/`。缓存中含节点凭据。[反馈问题](https://github.com/wdx9413/via-switch-pro/issues)时请遮挡订阅地址、节点信息、账号和日志中的敏感内容。
+## 配置文件位置
+
+| 系统 | 配置文件 |
+| --- | --- |
+| macOS | `~/.via-switch-pro/config.json` |
+| Windows | `%USERPROFILE%\.via-switch-pro\config.json` |
+
+应用会在同一目录下保存缓存。缓存中含节点凭据。[反馈问题](https://github.com/wdx9413/via-switch-pro/issues)时请遮挡订阅地址、节点信息、账号和日志中的敏感内容。
 
 ## 校验下载文件
 
@@ -194,7 +207,7 @@ cat SHA256SUMS
 
 ## 卸载与许可
 
-卸载前关闭「登录时打开」并完全退出。Windows 从「设置 → 应用」卸载。Mac 若已安装后台服务，先在终端执行 `sudo launchctl bootout system/io.netroute.pro.network`，确认成功后，再移除应用、`/Library/LaunchDaemons/io.netroute.pro.network.plist` 和 `/Library/Application Support/NetRouteProService`。用户配置目录可单独备份或删除。
+卸载前关闭「登录时打开」并完全退出。Windows 从「设置 → 应用」卸载。Mac 若已安装后台服务，先在终端执行 `sudo launchctl bootout system/io.viaswitch.pro.network`，确认成功后，再移除应用、`/Library/LaunchDaemons/io.viaswitch.pro.network.plist` 和 `/Library/Application Support/ViaSwitchProService`。用户配置目录可单独备份或删除。
 
 网络内核使用 [Mihomo v1.19.29](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.29)，地理数据库来自 [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat)。对应许可和来源说明随安装包提供。
 

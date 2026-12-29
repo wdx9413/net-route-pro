@@ -17,7 +17,7 @@ from unittest.mock import patch, Mock
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from desktop import channel, control, launch, service, session
-from net_route import application, core_manager, dns_watch, network_runtime
+from via_switch import application, core_manager, dns_watch, network_runtime
 
 
 class Desktop(unittest.TestCase):
@@ -154,7 +154,7 @@ class Desktop(unittest.TestCase):
                 headers = {'Origin':f'http://127.0.0.1:{server.server_port}', 'X-Desktop':'control'}
                 self.assertEqual(request('POST','/desktop/start', headers), 403)
                 self.assertEqual(request('POST', '/desktop/quit', headers), 403)
-                headers['Cookie'] = f'nr_{server.server_port}=test'
+                headers['Cookie'] = f'viaswitch_{server.server_port}=test'
                 self.assertEqual(request('POST', '/desktop/quit', headers), 503)
                 with patch.object(launch.control, 'PRO', True), patch.object(launch.webbrowser, 'open_new_tab') as browser:
                     self.assertEqual(request('POST','/desktop/register/other',headers),404)
@@ -196,7 +196,7 @@ class Desktop(unittest.TestCase):
             def read(path):
                 client = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=4)
                 try:
-                    client.request('GET', path, headers={'Cookie': f'nr_{server.server_port}=test'})
+                    client.request('GET', path, headers={'Cookie': f'viaswitch_{server.server_port}=test'})
                     response = client.getresponse()
                     self.assertEqual(response.status, 200)
                     return json.loads(response.read())
@@ -298,7 +298,7 @@ class Desktop(unittest.TestCase):
         with stream, self.assertRaises(EOFError):
             channel.Channel(stream).recv_bytes(5)
 
-    @patch('net_route.system_network.snapshot', return_value={
+    @patch('via_switch.system_network.snapshot', return_value={
         'interface': 'en0', 'servers': ['1.1.1.1'], 'routes': [], 'resolvers': []})
     def test_start_sync_refresh_stop(self, _snapshot):
         left, right = socket.socketpair()

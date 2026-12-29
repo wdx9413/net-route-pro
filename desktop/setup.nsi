@@ -2,7 +2,7 @@ Unicode true
 Name "ViaSwitch Pro"
 OutFile "${OUTPUT}"
 RequestExecutionLevel admin
-InstallDir "$PROGRAMFILES64\NetRoutePro"
+InstallDir "$PROGRAMFILES64\ViaSwitchPro"
 Page instfiles
 UninstPage uninstConfirm
 UninstPage instfiles
@@ -28,15 +28,15 @@ Var ServiceResult
 !macro WaitProcesses phase
   !insertmacro RunCheck 15000 `for ($$i=0; $$i -lt 20; $$i++) { \
     $$code=0; \
-    foreach ($$p in (Get-CimInstance Win32_Process -Filter 'Name=''NetRoutePro.exe''')) { \
+    foreach ($$p in (Get-CimInstance Win32_Process -Filter 'Name=''ViaSwitchPro.exe''')) { \
       if ($$p.ProcessId -eq $9) { continue }; \
       if ('${phase}' -eq 'Before' -and $$p.SessionId -eq 0) { continue }; \
-      if ($$p.ExecutablePath -and $$p.ExecutablePath -ne ($$env:NR_INSTALL_DIR+'\NetRoutePro.exe')) { continue }; \
+      if ($$p.ExecutablePath -and $$p.ExecutablePath -ne ($$env:VIASWITCH_INSTALL_DIR+'\ViaSwitchPro.exe')) { continue }; \
       if (!$$p.ExecutablePath -or $$null -eq $$p.SessionId) { $$code=21; break }; \
       if ($$p.SessionId -ne 0) { $$code=20; break }; \
       $$code=22 \
     }; \
-    if (!$$code -and (Test-Path -LiteralPath ($$env:NR_INSTALL_DIR+'\NetworkService\workspace\runtime\dns-recovery.json'))) { $$code=23 }; \
+    if (!$$code -and (Test-Path -LiteralPath ($$env:VIASWITCH_INSTALL_DIR+'\NetworkService\workspace\runtime\dns-recovery.json'))) { $$code=23 }; \
     if (!$$code) { exit 0 }; Start-Sleep -Milliseconds 250 \
   }; exit $$code`
   ${If} $0 == 20
@@ -46,7 +46,7 @@ Var ServiceResult
   ${ElseIf} $0 == 23
     !insertmacro Fail "DNS recovery is pending. Start ViaSwitch Pro Network in Services if stopped, open ViaSwitch Pro, restore the network, then quit and retry."
   ${ElseIf} $0 != 0
-    !insertmacro Fail "Cannot verify NetRoutePro.exe processes ($0). Check their paths in Task Manager and retry as administrator."
+    !insertmacro Fail "Cannot verify ViaSwitchPro.exe processes ($0). Check their paths in Task Manager and retry as administrator."
   ${EndIf}
 !macroend
 
@@ -54,9 +54,9 @@ Var ServiceResult
 ; Pending states converge without another control. CIM codes 5, 6 and 10 can race a state change.
 !macro Service method from target verb
   !insertmacro RunCheck 55000 `for ($$i=0; $$i -lt 180; $$i++) { \
-    $$s=Get-CimInstance Win32_Service -Filter 'Name=''NetRoutePro'''; \
+    $$s=Get-CimInstance Win32_Service -Filter 'Name=''ViaSwitchPro'''; \
     if (!$$s) { exit 10 }; \
-    if ($$s.PathName -ne ('{0}{1}\NetRoutePro.exe{0} --service' -f [char]34,$$env:NR_INSTALL_DIR)) { exit 11 }; \
+    if ($$s.PathName -ne ('{0}{1}\ViaSwitchPro.exe{0} --service' -f [char]34,$$env:VIASWITCH_INSTALL_DIR)) { exit 11 }; \
     if ($$s.State -eq '${target}') { exit 0 }; \
     if (!$$sent -and $$s.State -in ${from}) { \
       try { $$r=(Invoke-CimMethod -InputObject $$s -MethodName ${method}).ReturnValue } catch { exit 12 }; \
@@ -64,7 +64,7 @@ Var ServiceResult
     }; Start-Sleep -Milliseconds 250 \
   }; exit 13`
   ${If} $0 == 11
-    !insertmacro Fail "The NetRoutePro service does not match this installation. Check its executable path in Services before retrying."
+    !insertmacro Fail "The ViaSwitchPro service does not match this installation. Check its executable path in Services before retrying."
   ${ElseIf} $0 == 13
   ${OrIf} $0 == "timeout"
     !insertmacro Fail "Timed out trying to ${verb} ViaSwitch Pro Network. Check its status in Services and retry after it finishes."
@@ -78,7 +78,7 @@ Var ServiceResult
 
 !macro StopNetwork
   ; Pass the install directory as data, including spaces, quotes and PowerShell metacharacters.
-  System::Call 'kernel32::SetEnvironmentVariableW(w "NR_INSTALL_DIR", w "$INSTDIR") i.r0'
+  System::Call 'kernel32::SetEnvironmentVariableW(w "VIASWITCH_INSTALL_DIR", w "$INSTDIR") i.r0'
   ${If} $0 == 0
     !insertmacro Fail "Cannot verify the installation directory. Check the path and retry."
   ${EndIf}
@@ -95,12 +95,10 @@ Section
   SetOutPath "$INSTDIR"
   File /r "${SOURCE}\*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  Delete "$SMPROGRAMS\Net Route Pro.lnk"
-  Delete "$DESKTOP\Net Route Pro.lnk"
-  CreateShortcut "$SMPROGRAMS\ViaSwitch Pro.lnk" "$INSTDIR\NetRoutePro.exe"
-  CreateShortcut "$DESKTOP\ViaSwitch Pro.lnk" "$INSTDIR\NetRoutePro.exe"
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\NetRoutePro" "DisplayName" "ViaSwitch Pro"
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\NetRoutePro" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+  CreateShortcut "$SMPROGRAMS\ViaSwitch Pro.lnk" "$INSTDIR\ViaSwitchPro.exe"
+  CreateShortcut "$DESKTOP\ViaSwitch Pro.lnk" "$INSTDIR\ViaSwitchPro.exe"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\ViaSwitchPro" "DisplayName" "ViaSwitch Pro"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\ViaSwitchPro" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   IfFileExists "$INSTDIR\NetworkService\client\access" 0 done
   ${If} $ServiceResult == 0
     !insertmacro Service StartService "'Stopped'" Running start
@@ -115,9 +113,9 @@ Section "Uninstall"
   ${EndIf}
   Delete "$SMPROGRAMS\ViaSwitch Pro.lnk"
   Delete "$DESKTOP\ViaSwitch Pro.lnk"
-  DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\NetRoutePro"
-  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "io.netroute.pro.login"
-  Delete "$INSTDIR\NetRoutePro.exe"
+  DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\ViaSwitchPro"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "io.viaswitch.pro.login"
+  Delete "$INSTDIR\ViaSwitchPro.exe"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir /r "$INSTDIR\_internal"
   RMDir /r "$INSTDIR\NetworkService"

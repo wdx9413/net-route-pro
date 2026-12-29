@@ -65,9 +65,9 @@ def document(body):
     if not isinstance(groups, list):
         raise ValueError("订阅代理组格式无效")
     result = {"proxies": nodes, "proxy-groups": groups}
-    quota = getattr(body,'usage',None) or usage(data.get('x-net-route-quota'))
+    quota = getattr(body,'usage',None) or usage(data.get('x-via-switch-quota'))
     if quota:
-        result['x-net-route-quota'] = ';'.join(f'{key}={value}' for key,value in quota.items())
+        result['x-via-switch-quota'] = ';'.join(f'{key}={value}' for key,value in quota.items())
     return result, data.get('rules', [])
 
 
@@ -202,7 +202,7 @@ def download(url, *, limit=5_000_000):
     opener = urllib.request.build_opener(
         HTTPSRedirect(), urllib.request.HTTPSHandler(context=download_context())
     )
-    request = urllib.request.Request(url, headers={"User-Agent": "Clash.Meta/net-route"})
+    request = urllib.request.Request(url, headers={"User-Agent": "Clash.Meta/via-switch"})
     try:
         with opener.open(request, timeout=30) as response:
             body = Download(response.read(limit + 1))

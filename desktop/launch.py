@@ -12,7 +12,7 @@ import threading
 import webbrowser
 from typing import cast
 
-from net_route import application, core_manager, paths, policy, portable, web_server
+from via_switch import application, core_manager, paths, policy, portable, web_server
 from desktop import control, service
 
 HERE = Path(__file__).resolve().parent
@@ -120,14 +120,14 @@ class Server(web_server.Server):
 
 class Handler(web_server.Handler):
     def allowed(self):
-        cookie = 'nr_' + str(self.server.server_port) + '=' + self.server.cookie
+        cookie = 'viaswitch_' + str(self.server.server_port) + '=' + self.server.cookie
         return super().allowed() and cookie in self.headers.get('Cookie', '').split('; ')
 
     def do_GET(self):
         if self.path == '/open/' + self.server.ticket and self.server.ticket and super().allowed():
             self.server.ticket = ''
             self.send_response(302)
-            self.send_header('Set-Cookie', f'nr_{self.server.server_port}={self.server.cookie}; HttpOnly; SameSite=Strict; Path=/')
+            self.send_header('Set-Cookie', f'viaswitch_{self.server.server_port}={self.server.cookie}; HttpOnly; SameSite=Strict; Path=/')
             self.send_header('Location', '/')
             self.send_header('Referrer-Policy', 'no-referrer')
             self.end_headers()
@@ -240,7 +240,7 @@ def window(server, url):
                         logging.exception("托盘菜单刷新失败")
                 return super()._on_notify(wparam, lparam)
         icon_type = WindowsIcon
-    icon = icon_type('NetRoute', icon_image(), NAME, menu)
+    icon = icon_type('ViaSwitch', icon_image(), NAME, menu)
     if service.MAC:
         from Foundation import NSOperationQueue
         previous = None
@@ -264,7 +264,7 @@ def window(server, url):
         # LaunchServices can send a reopen event without starting a second process.
         from webview.platforms.cocoa import BrowserView
 
-        class NetRouteAppDelegate(BrowserView.AppDelegate):
+        class ViaSwitchAppDelegate(BrowserView.AppDelegate):
             def applicationShouldHandleReopen_hasVisibleWindows_(self, app, visible):
                 show_window()
                 return False
@@ -273,7 +273,7 @@ def window(server, url):
                 quit_app()
                 return False  # Let WebView unwind and close the controller first.
 
-        BrowserView.AppDelegate = NetRouteAppDelegate
+        BrowserView.AppDelegate = ViaSwitchAppDelegate
         icon.run_detached()
     else:
         threading.Thread(target=icon.run, daemon=True).start()
@@ -392,7 +392,7 @@ def main():
                 ensure_core(root)
                 launch(initialize(root), True)
                 return 0
-        root = Path.home()/'.net-route-pro'
+        root = Path.home()/'.via-switch-pro'
         config = initialize(root)
     else:
         config = Path(paths.default_config())

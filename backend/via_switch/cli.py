@@ -45,7 +45,7 @@ def main(argv=None):
 
 def _main(argv=None):
     from . import policy
-    parser = argparse.ArgumentParser(prog="net-route", description="net-route：本机代理、规则与 DNS 分流", epilog="旧数据迁移：./net-route migrate-data（先停止 Web 和 TUN，恢复 DNS）")
+    parser = argparse.ArgumentParser(prog="via-switch", description="via-switch：本机代理、规则与 DNS 分流", epilog="旧数据迁移：./via-switch migrate-data（先停止 Web 和 TUN，恢复 DNS）")
     parser.add_argument("command", nargs="?", default="start", choices=["fetch", "update", "nodes", "render", "check", "doctor", "start", "recover", "web", "status", "apply", "export-mobile", "export-shadowrocket", "init", "core-install"])
     parser.add_argument("--config", default=bootstrap.default_config())
     parser.add_argument("--subscription-file", default=None)

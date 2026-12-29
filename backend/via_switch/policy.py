@@ -398,7 +398,7 @@ def serialize_rule(rule):
     if rule['kind'] == 'physical-fallback':
         return 'MATCH,' + rule['interface']
     if rule['kind'] == 'system-route':
-        return 'SUB-RULE,(' + rule['predicate'] + '),NET-ROUTE-SYSTEM'
+        return 'SUB-RULE,(' + rule['predicate'] + '),VIA-SWITCH-SYSTEM'
     if rule['kind'] == 'and':
         predicates = []
         for matcher in rule['matchers']:
@@ -494,7 +494,7 @@ def runtime_rules(rules):
         if target is None or len(entries) < 32:
             output.extend(entries)
             continue
-        name = f'net-route-domain-{len(providers)}'
+        name = f'via-switch-domain-{len(providers)}'
         providers[name] = {'type': 'inline', 'behavior': 'domain',
                            'payload': ['+.' + entry.split(',')[1] for entry in entries]}
         output.append(f'RULE-SET,{name},{target}')
@@ -541,7 +541,7 @@ def compile(c, root, interface, servers, secret, *, active=None, compact_domains
     result['rules'] = []
     deadlines = [r['expires_at'] for r in available if r.get('expires_at')]
     if deadlines:
-        result['x-net-route-expiry'] = min(deadlines)
+        result['x-via-switch-expiry'] = min(deadlines)
     group_names = {g['name'] for g in groups}
     for node in result['proxies']:
         if node.get('dialer-proxy') in group_names:
@@ -575,7 +575,7 @@ def compile(c, root, interface, servers, secret, *, active=None, compact_domains
     result['find-process-mode'] = 'strict'
     fallback_action = action(fallback['target'])
     if fallback.get('interface'):
-        fallback_action = 'NET-ROUTE-FALLBACK'
+        fallback_action = 'VIA-SWITCH-FALLBACK'
         result['proxies'].append({'name': fallback_action, 'type': 'direct', 'interface-name': fallback['interface']})
     ordered[-1]['target_action'] = fallback_action
     real_ip_targets = {action(x['id']) for x in outlets(c) if x['type'] == 'direct' and x['id'] != 'DIRECT'}
@@ -611,7 +611,7 @@ def compile(c, root, interface, servers, secret, *, active=None, compact_domains
         if outlet['id'] == 'CORPORATE':
             result['proxies'][0]['interface-name'] = nic
         else:
-            name = 'NET-ROUTE-DIRECT' if outlet['id'] == 'DIRECT' else target
+            name = 'VIA-SWITCH-DIRECT' if outlet['id'] == 'DIRECT' else target
             result['proxies'].append({'name': name, 'type': 'direct', 'interface-name': nic})
             replacements[target] = name
     for name, rule in backups.items():
@@ -666,7 +666,7 @@ def compile(c, root, interface, servers, secret, *, active=None, compact_domains
                     for resolver in scopes:
                         suffix = resolver['domain']
                         if suffix:
-                            provider = 'net-route-scoped-' + str(len(scoped_sites))
+                            provider = 'via-switch-scoped-' + str(len(scoped_sites))
                             clause = f"AND,((GEOSITE,{rule['value']}),(DOMAIN-SUFFIX,{suffix}))"
                             scoped_sites[provider] = {'type': 'inline', 'behavior': 'classical', 'payload': [clause]}
                             policy['rule-set:' + provider] = system_network.dns_for(suffix, system_state)
@@ -719,7 +719,7 @@ def compile(c, root, interface, servers, secret, *, active=None, compact_domains
                     fake_ip_seen.add(entry)
         if system_targets:
             system_network.apply(result, system_state, system_targets, ordered)
-        result['x-net-route-system'] = system_state
+        result['x-via-switch-system'] = system_state
     # A plain blacklist cannot represent a fake-IP exception under a real
     # parent. Use ordered rules only where an overlapping suffix requires it.
     real_keys = set(result['dns']['fake-ip-filter'])

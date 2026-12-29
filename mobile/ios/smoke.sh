@@ -12,11 +12,11 @@ print(next(d["udid"] for runtime in sorted(devices, reverse=True)
 trap 'xcrun simctl shutdown "$device" || true' EXIT
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" build/iphonesimulator/ViaSwitchPro.app
-app=io.netroute.pro
+app=io.viaswitch.pro
 pid=$(xcrun simctl launch "$device" "$app" | awk '{print $NF}')
 [[ "$pid" =~ ^[0-9]+$ ]]
 # Opening the app must create its private route directory via the App Group.
-group=$(xcrun simctl get_app_container "$device" "$app" group.io.netroute.pro) || {
+group=$(xcrun simctl get_app_container "$device" "$app" group.io.viaswitch.pro) || {
   xcrun simctl get_app_container "$device" "$app" groups
   exit 1
 }

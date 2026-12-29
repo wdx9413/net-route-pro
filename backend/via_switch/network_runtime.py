@@ -39,7 +39,7 @@ class NetworkInterfaceUnavailable(ValueError):
 
 def macos_system_stack_notice(config, firewall_enabled):
     binary = config['mihomo']['binary']
-    firewall = ('macOS 防火墙已允许 net-route 接收入站连接。'
+    firewall = ('macOS 防火墙已允许 via-switch 接收入站连接。'
                 if firewall_enabled else
                 'macOS 防火墙当前关闭，无需添加入站放行规则。')
     return f'已启用 macOS system TUN；{firewall}核心为 {binary}。'
@@ -96,7 +96,7 @@ def validate_existing_tunnel(route, compiled):
     match = re.search(r"interface:\s*(utun\d+)", route)
     if not match:
         return
-    state = compiled.get('x-net-route-system')
+    state = compiled.get('x-via-switch-system')
     if state and system_network.route_uses_interface(state, '1.1.1.1', match[1]):
         diagnostics.record('system_tunnel_route_followed', interface=match[1], address='1.1.1.1')
         return
@@ -199,7 +199,7 @@ def _cleanup_orphaned_core_locked(config, directory):
             except (OSError, ValueError):
                 raise RuntimeError('DNS 恢复记录缺失且无法确认当前网卡 DNS；为避免停止后断网，本次不自动清理') from None
             if any(ipaddress.ip_address(address).is_loopback for address in current_dns):
-                raise RuntimeError('DNS 恢复记录缺失且网卡 DNS 仍指向本机；请先恢复网卡 DNS，再启动 net-route')
+                raise RuntimeError('DNS 恢复记录缺失且网卡 DNS 仍指向本机；请先恢复网卡 DNS，再启动 via-switch')
 
         stopped = diagnostics.step('清理遗留核心', stop_orphaned_core, directory, ensure_dns_recoverable)
     except RuntimeError as exc:
@@ -211,7 +211,7 @@ def _cleanup_orphaned_core_locked(config, directory):
             raise PreflightError('发现上次遗留的 DNS 恢复记录，自动恢复未能确认；记录已保留，请检查网络后执行 recover') from None
     if stopped:
         diagnostics.record('orphaned_core_stopped')
-        print('已停止上次遗留的 net-route 核心，继续恢复 DNS 并启动。', flush=True)
+        print('已停止上次遗留的 via-switch 核心，继续恢复 DNS 并启动。', flush=True)
     return stopped
 
 
@@ -313,7 +313,7 @@ def _monitor(process, config, compiled, log_path, signature, on_system_change):
         if cancelled and cancelled():
             raise KeyboardInterrupt
         try:
-            return process.wait(timeout=2 if cancelled or compiled.get("x-net-route-system") else 5)
+            return process.wait(timeout=2 if cancelled or compiled.get("x-via-switch-system") else 5)
         except subprocess.TimeoutExpired:
             if log_path.stat().st_size > 5_000_000:
                 with log_path.open("w"):
@@ -335,7 +335,7 @@ def _monitor(process, config, compiled, log_path, signature, on_system_change):
                                     or not isinstance(candidate.get('resolvers'), list)):
                                 raise ValueError('运行网络快照不完整')
                             system_network.changed_sections(candidate, candidate)
-                        compiled['x-net-route-system'] = candidate
+                        compiled['x-via-switch-system'] = candidate
                         last_stamp = stamp
                 except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
                     diagnostics.record('network_context_unavailable', error_type=type(exc).__name__)
@@ -347,7 +347,7 @@ def _monitor(process, config, compiled, log_path, signature, on_system_change):
                 except (ValueError, OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
                     deadline = time.time() + 5
                     diagnostics.record('temporary_rule_refresh_failed', error_type=type(exc).__name__)
-            state = compiled.get('x-net-route-system')
+            state = compiled.get('x-via-switch-system')
             if state:
                 current = None
                 try:
@@ -405,7 +405,7 @@ def _monitor(process, config, compiled, log_path, signature, on_system_change):
                                                        consecutive_failures=reconcile_failures,
                                                        error='更新未返回有效配置')
                             else:
-                                compiled['x-net-route-system'] = updated
+                                compiled['x-via-switch-system'] = updated
                                 if reconcile_failures:
                                     diagnostics.record('system_network_reconcile_recovered',
                                                        consecutive_failures=reconcile_failures)
@@ -445,7 +445,7 @@ def _monitor(process, config, compiled, log_path, signature, on_system_change):
                         except Exception as exc:
                             diagnostics.record('network_dns_reconcile_failed', error=diagnostics.clean(exc))
                             continue
-                        compiled['x-net-route-system'] = updated
+                        compiled['x-via-switch-system'] = updated
                         signature = current_signature
                         pending_signature = None
                         diagnostics.record('network_dns_reconciled', interface=compiled['interface-name'])
@@ -476,9 +476,9 @@ def run(config, compiled, directory, on_ready=None, on_system_change=None):
         # Follow an existing tunnel only through an explicitly configured system-route exit.
         route = command("/sbin/route", "-n", "get", "1.1.1.1")
         validate_existing_tunnel(route, compiled)
-        if compiled.get('x-net-route-system') and system_network.DEVICE in command('/sbin/ifconfig', '-l').split():
-            raise PreflightError('net-route 预留隧道名称已被使用，请检查其他 TUN 进程')
-        state = compiled.get('x-net-route-system')
+        if compiled.get('x-via-switch-system') and system_network.DEVICE in command('/sbin/ifconfig', '-l').split():
+            raise PreflightError('via-switch 预留隧道名称已被使用，请检查其他 TUN 进程')
+        state = compiled.get('x-via-switch-system')
         if state:
             diagnostics.record('system_network_initial_snapshot', **system_network.summary(state))
         if state and not system_network.equivalent(system_network.snapshot(state['interface'], state['servers']), state):
@@ -491,12 +491,12 @@ def run(config, compiled, directory, on_ready=None, on_system_change=None):
         signature = wifi_signature(config, compiled["interface-name"])
         original = dns_setting(service)
         if any(ipaddress.ip_address(address).is_loopback for address in original):
-            raise PreflightError("系统 DNS 仍指向回环地址；请先关闭其他代理的 DNS 覆写，并恢复网卡自动 DNS，再启动 net-route")
+            raise PreflightError("系统 DNS 仍指向回环地址；请先关闭其他代理的 DNS 覆写，并恢复网卡自动 DNS，再启动 via-switch")
         config_path = directory / "active.json"
         if config_path.exists():
             config_path.unlink()
         binary, core_changed = diagnostics.step(
-            '准备 net-route 防火墙核心', macos_firewall.stage_core,
+            '准备 via-switch 防火墙核心', macos_firewall.stage_core,
             config['mihomo']['binary'], directory)
         config['mihomo']['binary'] = str(binary)
         from . import geodata
@@ -511,12 +511,12 @@ def run(config, compiled, directory, on_ready=None, on_system_change=None):
                 '配置 macOS 防火墙', macos_firewall.allow,
                 config['mihomo']['binary'], refresh=core_changed)
         except macos_firewall.FirewallError as exc:
-            print(f'macOS 防火墙自动放行失败：{exc}。net-route 将继续使用 system 栈。',
+            print(f'macOS 防火墙自动放行失败：{exc}。via-switch 将继续使用 system 栈。',
                   flush=True)
             opened = macos_firewall.open_settings()
-            print('已打开“系统设置 → 网络”。请点击“防火墙”→“选项”，允许 net-route 接收入站连接。'
+            print('已打开“系统设置 → 网络”。请点击“防火墙”→“选项”，允许 via-switch 接收入站连接。'
                   if opened else
-                  '请手动打开“系统设置 → 网络”，点击“防火墙”→“选项”，允许 net-route 接收入站连接。',
+                  '请手动打开“系统设置 → 网络”，点击“防火墙”→“选项”，允许 via-switch 接收入站连接。',
                   flush=True)
         else:
             print(macos_system_stack_notice(config, firewall_enabled), flush=True)
@@ -549,7 +549,7 @@ def run(config, compiled, directory, on_ready=None, on_system_change=None):
                     raise ValueError("本机 DNS 切换未生效")
                 if on_ready is not None:
                     on_ready()
-                print("net-route 已启动；Ctrl-C 停止并恢复 DNS。")
+                print("via-switch 已启动；Ctrl-C 停止并恢复 DNS。")
                 diagnostics.record('ready')
                 with dns_watch.observe(config, compiled, directory, process.pid):
                     exit_code = diagnostics.step('监控运行状态', monitor, process, config, compiled,

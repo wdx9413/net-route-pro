@@ -137,7 +137,7 @@ def probe_config(state, path):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog='net-route trace-http', description='对当前网络做分阶段 HTTP 探测，不修改代理或 DNS')
+    parser = argparse.ArgumentParser(prog='via-switch trace-http', description='对当前网络做分阶段 HTTP 探测，不修改代理或 DNS')
     parser.add_argument('--config', default=paths.default_config())
     parser.add_argument('--url', default='https://www.google.com/')
     parser.add_argument('--mode', choices=('tun', 'mixed', 'both'), default='both')

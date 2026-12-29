@@ -14,14 +14,14 @@ import sys
 import threading
 import time
 
-from net_route import native_runtime, portable
+from via_switch import native_runtime, portable
 from desktop.session import run_session
 
-NAME = 'NetRoutePro'
-LABEL = 'io.netroute.pro.network'
+NAME = 'ViaSwitchPro'
+LABEL = 'io.viaswitch.pro.network'
 PLIST = Path('/Library/LaunchDaemons') / (LABEL + '.plist')
 MAC = sys.platform == 'darwin'
-BASE = (Path('/Library/Application Support/NetRouteProService') if MAC else
+BASE = (Path('/Library/Application Support/ViaSwitchProService') if MAC else
         Path(sys.executable).parent / 'NetworkService')
 KEY = BASE / 'client' / 'access'
 STAMP = BASE / 'installed'
@@ -188,7 +188,7 @@ def windows_service():
 
         def SvcDoRun(self):
             import win32event
-            name = 'NetRouteProStop' + secrets.token_hex(12)
+            name = 'ViaSwitchProStop' + secrets.token_hex(12)
             event = win32event.CreateEvent(None, True, False, name)
             self.stop = threading.Event()
             with subprocess.Popen([sys.executable, '--daemon', name]) as proc:

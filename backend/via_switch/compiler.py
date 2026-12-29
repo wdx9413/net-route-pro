@@ -4,7 +4,7 @@ import re
 from urllib.parse import urlsplit
 from . import portable
 from . import subscriptions as imports
-WINDOWS_TUN_DEVICE = 'net-route-tun'
+WINDOWS_TUN_DEVICE = 'via-switch-tun'
 PRIVATE_SNIFF_SKIP_CIDRS = (
     "10.0.0.0/8",
     "100.64.0.0/10",

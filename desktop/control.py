@@ -12,7 +12,7 @@ import sys
 import tempfile
 import threading
 
-from net_route import portable
+from via_switch import portable
 from desktop import service, session
 
 HERE = Path(__file__).resolve().parent
@@ -52,7 +52,7 @@ def login(enabled=None):
     if LINUX_PRO:
         from desktop import linux
         return linux.login(enabled)
-    label = 'io.netroute.pro.login' if PRO else 'io.netroute.private.login'
+    label = 'io.viaswitch.pro.login' if PRO else 'io.viaswitch.private.login'
     args = [sys.executable]
     if not PRO:
         args.extend([str(HERE.parent/'scripts/launch.py'), 'desktop'])

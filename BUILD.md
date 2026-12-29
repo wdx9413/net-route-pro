@@ -20,6 +20,6 @@ python -B scripts/build_desktop.py
 
 ## 许可和来源
 
-本项目自有源码按 [GPL-3.0](LICENSE) 发布。第三方代码和数据保留其各自许可。桌面使用 [Mihomo 官方构建及对应源码](data/cores/NOTICE)，[地理数据和上游来源](backend/net_route/assets/GEO-NOTICE.txt)随版本固定。移动端的 Go 核心、平台桥接代码和构建脚本在 [mobile](mobile/) 下，依赖版本与校验值见 [go.mod](mobile/core/go.mod) 和 [go.sum](mobile/core/go.sum)。在 mobile/core 目录执行 `go mod download`、`go mod verify` 可下载并校验依赖源码。安装包不包含开发者的签名私钥。
+本项目自有源码按 [GPL-3.0](LICENSE) 发布。第三方代码和数据保留其各自许可。桌面使用 [Mihomo 官方构建及对应源码](data/cores/NOTICE)，[地理数据和上游来源](backend/via_switch/assets/GEO-NOTICE.txt)随版本固定。移动端的 Go 核心、平台桥接代码和构建脚本在 [mobile](mobile/) 下，依赖版本与校验值见 [go.mod](mobile/core/go.mod) 和 [go.sum](mobile/core/go.sum)。在 mobile/core 目录执行 `go mod download`、`go mod verify` 可下载并校验依赖源码。安装包不包含开发者的签名私钥。
 
 `source.json` 用于核对标签内源码和资源的一致性。清单与代码一同发布，校验成功不能独立证明发布者身份。

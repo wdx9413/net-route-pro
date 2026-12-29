@@ -30,7 +30,7 @@ class Server(ThreadingHTTPServer):
             super().__init__(address, handler or Handler)
         except OSError as exc:
             if exc.errno == errno.EADDRINUSE:
-                raise policy.Error(f'管理页面端口 {address[1]} 已被占用。若已启动 net-route web，请直接打开 http://127.0.0.1:{address[1]}；否则使用 ./net-route web --port 17882（或其他空闲端口）。无需启动代理。') from None
+                raise policy.Error(f'管理页面端口 {address[1]} 已被占用。若已启动 via-switch web，请直接打开 http://127.0.0.1:{address[1]}；否则使用 ./via-switch web --port 17882（或其他空闲端口）。无需启动代理。') from None
             raise
         self.store = store
         self.token = secrets.token_urlsafe(32)

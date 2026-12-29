@@ -11,7 +11,7 @@ final class Download: NSObject, URLSessionTaskDelegate {
     func fetch(_ address: String) async throws -> [String] {
         guard let url = URL(string: address), url.scheme == "https", url.host != nil, url.user == nil else { throw Route.Failure.invalid }
         var request = URLRequest(url: url, timeoutInterval: 20)
-        request.setValue("Clash.Meta/net-route", forHTTPHeaderField: "User-Agent")
+        request.setValue("Clash.Meta/via-switch", forHTTPHeaderField: "User-Agent")
         let session = URLSession(configuration: .ephemeral)
         defer { session.invalidateAndCancel() }
         let (bytes,response) = try await session.bytes(for: request, delegate: self)
@@ -140,7 +140,7 @@ final class Download: NSObject, URLSessionTaskDelegate {
     }
 }
 
-@main struct NetRoute: App {
+@main struct ViaSwitch: App {
     @State private var choosing = false
     @StateObject private var model = Model()
     var body: some Scene {

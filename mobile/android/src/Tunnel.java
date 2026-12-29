@@ -1,4 +1,4 @@
-package io.netroute.pro;
+package io.viaswitch.pro;
 
 import android.app.*;
 import android.content.*;

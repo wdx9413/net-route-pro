@@ -113,7 +113,7 @@ def windows_tun_dns():
         if len(valid) == 1:
             return valid[0]
         if valid or time.monotonic() >= deadline:
-            raise policy.Error('无法唯一识别 net-route TUN 网卡的 IPv4 DNS 地址，未修改系统 DNS')
+            raise policy.Error('无法唯一识别 via-switch TUN 网卡的 IPv4 DNS 地址，未修改系统 DNS')
         time.sleep(.3)
 
 

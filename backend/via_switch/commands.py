@@ -57,10 +57,10 @@ def _run(args):
         # Serialize both formats before creating either file. An unsupported
         # Shadowrocket field must not leave a half-generated export bundle.
         outputs = (
-            ('Clash', store.root / 'exports/net-route-mobile-clash.yaml',
+            ('Clash', store.root / 'exports/via-switch-mobile-clash.yaml',
              mobile_export.serialize(profile)),
             ('Shadowrocket',
-             store.root / 'exports/net-route-mobile-shadowrocket.conf',
+             store.root / 'exports/via-switch-mobile-shadowrocket.conf',
              shadowrocket_export.serialize(profile)),
         )
         for label, path, body in outputs:
@@ -73,7 +73,7 @@ def _run(args):
         return 0
     if args.command == 'export-shadowrocket':
         from . import shadowrocket_export
-        output = (store.root / 'exports/net-route-mobile-shadowrocket.conf'
+        output = (store.root / 'exports/via-switch-mobile-shadowrocket.conf'
                   if args.output == 'mihomo.json' else Path(args.output).expanduser())
         interface, servers = diagnostics.step('发现当前网络', network_runtime.discover, c)
         path = diagnostics.step(

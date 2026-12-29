@@ -17,7 +17,7 @@ DESKTOP_ONLY_KEYS = (
     "secret",
     "sub-rules",
     "tun",
-    "x-net-route-system",
+    "x-via-switch-system",
 )
 
 

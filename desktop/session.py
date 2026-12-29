@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 
-from net_route import application, dns_watch, geodata, network_runtime, policy
+from via_switch import application, dns_watch, geodata, network_runtime, policy
 
 MAX_REQUEST = 32 * 1024 * 1024
 
@@ -93,7 +93,7 @@ def run_session(channel, root, binary, stopping):
                     return payload['system']
             raise ValueError('桌面端未响应')
 
-        sync(compiled.get('x-net-route-system'), compiled.get('x-net-route-expiry', 0))
+        sync(compiled.get('x-via-switch-system'), compiled.get('x-via-switch-expiry', 0))
         active['_desktop_cancelled'] = cancelled
         active['_desktop_paused'] = lambda: channel.send_bytes(b'paused')
         active['_desktop_ready'] = lambda pid: channel.send_bytes(json.dumps([interface, servers, pid]).encode())
@@ -110,7 +110,7 @@ def record(store, body, fingerprint, response):
         result = policy.compile(config, store.root, interface, servers, store.secret)
         plan = application.Plan(config, result, interface, servers)
         context = dict(network=config['network'], dns=config['dns'], mihomo=config['mihomo'],
-                       interface=interface, servers=servers, system=result.get('x-net-route-system'))
+                       interface=interface, servers=servers, system=result.get('x-via-switch-system'))
     store.record_running(application.Prepared(plan, context, fingerprint))
     config['_state_dir'] = str(store.state)
     config['_config_path'] = str(store.path)

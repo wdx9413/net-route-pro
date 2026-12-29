@@ -387,14 +387,14 @@ def apply(result, state, targets, rules):
         if ranges:
             result['tun']['route-exclude-address'] = ranges
     nics = sorted({state['interface']} | {r['interface'] for r in state['routes']})
-    names = {nic: 'NET-ROUTE-SYSTEM-' + nic for nic in nics}
+    names = {nic: 'VIA-SWITCH-SYSTEM-' + nic for nic in nics}
     result['proxies'] += [dict(name=names[nic], type='direct', **{'interface-name': nic}) for nic in nics]
     # 无 VPN 时全部路由都指向同一物理网卡，保留 IP-CIDR 只会强迫兜底域名多走一次同步 DNS。
     subrules = (
         [('IP-CIDR6' if ':' in r['cidr'] else 'IP-CIDR') + ',' + r['cidr'] + ',' + names[r['interface']] for r in state['routes']]
         if len(nics) > 1 else []
     )
-    result['sub-rules'] = {'NET-ROUTE-SYSTEM': subrules + ['MATCH,' + names[state['interface']]]}
+    result['sub-rules'] = {'VIA-SWITCH-SYSTEM': subrules + ['MATCH,' + names[state['interface']]]}
     for i, rule in enumerate(rules):
         target = rule.get('target_action', rule.get('target'))
         if target not in targets:

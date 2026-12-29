@@ -6,7 +6,7 @@ from pathlib import Path
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = ROOT / 'backend/net_route/assets'
+ASSETS = ROOT / 'backend/via_switch/assets'
 MANIFEST = json.loads((ROOT/'source.json').read_bytes())
 GEO = json.loads((ASSETS/'geo.json').read_bytes())['sha256']
 
@@ -30,25 +30,25 @@ def public_defaults():
 def prepare(base):
     for name, digest in MANIFEST['files'].items():
         relative = Path(name)
-        if name.startswith('backend/net_route/'):
+        if name.startswith('backend/via_switch/'):
             dest = base/relative.relative_to('backend')
         elif name.startswith('frontend/'):
-            dest = base/'net_route_frontend'/relative.name
+            dest = base/'via_switch_frontend'/relative.name
         else:
             continue
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes((ROOT/name).read_bytes())
-    (base/'net_route_frontend/__init__.py').touch()
+    (base/'via_switch_frontend/__init__.py').touch()
     for name in GEO:
         body = (ASSETS/name).read_bytes()
         verify(name, body)
-        (base/'net_route/assets'/name).write_bytes(body)
+        (base/'via_switch/assets'/name).write_bytes(body)
 
 
 def fetch():
     import sys
     sys.path.insert(0, str(ROOT/'backend'))
-    from net_route import core_manager
+    from via_switch import core_manager
     for name, digest in GEO.items():
         dest = ASSETS/name
         if not dest.exists():

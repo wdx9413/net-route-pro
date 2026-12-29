@@ -3,8 +3,8 @@ import CryptoKit
 import NetworkExtension
 
 enum Route {
-    static let group = "group.io.netroute.pro"
-    static let tunnelID = "io.netroute.pro.tunnel"
+    static let group = "group.io.viaswitch.pro"
+    static let tunnelID = "io.viaswitch.pro.tunnel"
     enum Failure: Error { case invalid }
     static func directory() throws -> URL {
         guard let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else { throw Failure.invalid }
@@ -32,14 +32,14 @@ enum Route {
     struct Sample: Decodable, Sendable { let index, median: Int }
     static func probe(_ file: URL) throws -> Sample {
         var path = Array(file.path.utf8CString)
-        guard let json = NRProbe(&path) else { throw Failure.invalid }
+        guard let json = VSProbe(&path) else { throw Failure.invalid }
         defer { free(json) }
         return try JSONDecoder().decode(Sample.self, from: Data(bytes: json, count: strlen(json)))
     }
 
     static func names(_ file: URL) throws -> [String] {
         var path = Array(file.path.utf8CString)
-        guard let json = NRList(&path) else { throw Failure.invalid }
+        guard let json = VSList(&path) else { throw Failure.invalid }
         defer { free(json) }
         return try JSONDecoder().decode([String].self, from: Data(bytes: json, count: strlen(json)))
     }

@@ -23,7 +23,7 @@ def data_lock(root):
 
 
 def default_config():
-    explicit = os.environ.get('NET_ROUTE_HOME')
+    explicit = os.environ.get('VIA_SWITCH_HOME')
     if explicit:
         return str(Path(explicit).expanduser() / 'config.json')
     root = source_root()
@@ -31,12 +31,12 @@ def default_config():
         # Never split live writers between old and new configuration files.
         with data_lock(root):
             if (root / '.data-migration.json').exists():
-                raise ValueError('数据迁移未完成，请执行 ./net-route migrate-data 恢复迁移')
+                raise ValueError('数据迁移未完成，请执行 ./via-switch migrate-data 恢复迁移')
             return str((root if (root / 'config.json').exists() else root / 'data') / 'config.json')
-    return str(Path.home() / '.net-route' / 'config.json')
+    return str(Path.home() / '.via-switch' / 'config.json')
 
 
 def static_file(name):
     root = source_root()
-    resource = root / 'frontend' if root else files('net_route_frontend')
+    resource = root / 'frontend' if root else files('via_switch_frontend')
     return resource.joinpath(name).read_bytes()

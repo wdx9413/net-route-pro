@@ -1,4 +1,4 @@
-package io.netroute.pro;
+package io.viaswitch.pro;
 
 import android.app.Activity;
 import android.content.*;
@@ -166,7 +166,7 @@ public final class MainActivity extends Activity {
         URL address=new URL(input);
         if(!address.getProtocol().equals("https") || address.getUserInfo()!=null)throw new IOException();
         HttpsURLConnection conn=(HttpsURLConnection)address.openConnection();
-        conn.setRequestProperty("User-Agent","Clash.Meta/net-route");
+        conn.setRequestProperty("User-Agent","Clash.Meta/via-switch");
         conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(10000);conn.setReadTimeout(15000);
         if(conn.getResponseCode()!=200){conn.disconnect();throw new IOException();}
         return conn.getInputStream();

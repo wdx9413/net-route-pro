@@ -84,7 +84,7 @@ def _name_map(profile):
         original = row.get("name")
         cleaned = _clean_name(original)
         if cleaned in SPECIAL_TARGETS:
-            cleaned = "NET-ROUTE " + cleaned
+            cleaned = "VIA-SWITCH " + cleaned
         if cleaned in used:
             raise ValueError("Shadowrocket 节点或代理组名称冲突")
         names[original] = cleaned
@@ -246,7 +246,7 @@ def render(profile):
         if proxy.get("type") == "direct"
     }
     lines = [
-        "# net-route mobile export for Shadowrocket",
+        "# via-switch mobile export for Shadowrocket",
         "[General]",
         "ipv6 = " + str(bool(profile.get("ipv6"))).lower(),
         "dns-server = system",

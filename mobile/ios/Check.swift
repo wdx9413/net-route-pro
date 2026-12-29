@@ -21,8 +21,8 @@ import Foundation
             precondition(recv(fds[1], &bytes, 8, 0) == 8)
             precondition(bytes == [0,0,0,UInt8(family),1,2,3,4])
         }
-        precondition(NRStart(&path,0,fds[1],-1)==0)
-        NRStop()
+        precondition(VSStart(&path,0,fds[1],-1)==0)
+        VSStop()
         print("Swift / Go import and tunnel startup passed")
     }
 }
