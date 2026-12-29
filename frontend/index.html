@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>规则列表 · net-route-pro</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/rules.js" defer></script>
+    <script src="/logs.js" defer></script>
+    <script src="/performance.js" defer></script>
+    <script src="/app.js" defer></script>
+    <!-- desktop:head -->
+  </head>
+  <body>
+    <aside class="sidebar" aria-label="应用导航">
+      <a class="brand" href="#rules" aria-labelledby="product-name">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="9" fill="#10675e" />
+          <path d="M8 24 24 8M10 8h14v14" fill="none" stroke="white" stroke-width="3" />
+          <circle cx="8" cy="24" r="3" fill="#8affcd" />
+        </svg>
+        <span id="product-name">Net Route Pro</span>
+      </a>
+      <nav aria-label="主要导航">
+        <a href="#rules" data-page="rules" title="规则列表" aria-label="规则列表" data-short="规则"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5"/></svg>规则列表</a>
+        <a href="#exits" data-page="exits" title="出口管理" aria-label="出口管理" data-short="出口"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4c6 0 4-7 10-7h4m-4-4 4 4-4 4M7 12c6 0 4 7 10 7h4m-4-4 4 4-4 4"/></svg>出口管理</a>
+        <a href="#subscriptions" data-page="subscriptions" title="外部订阅" aria-label="外部订阅" data-short="订阅"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6m-5-2 3-3a5 5 0 0 1 7 7l-3 3m-3 3-3 3a5 5 0 0 1-7-7l3-3"/></svg>外部订阅</a>
+        <a href="#logs" data-page="logs" title="日志记录" aria-label="日志记录" data-short="日志"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>日志记录</a>
+        <div class="utilities">
+          <a href="#performance" data-page="performance" id="open-performance" data-short="检测" title="网络检测" aria-label="网络检测">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18a10 10 0 1 1 16 0H4Zm8-4 5-6"/><circle cx="12" cy="14" r="1.5"/></svg>网络检测
+          </a>
+          <a href="#guide" data-page="guide" id="open-guide" data-short="帮助" title="使用说明" aria-label="使用说明">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .4-1 1-1 2m0 3h.01"/></svg>使用说明
+          </a>
+        </div>
+      </nav>
+    </aside>
+    <section class="statusbar" aria-label="代理与应用">
+      <div class="connection" role="status">
+        <strong id="status">正在读取本机配置…</strong>
+        <span id="platform">当前设备：本机</span>
+      </div>
+      <!-- desktop:controls -->
+    </section>
+    <main>
+      <div id="overview">
+        <header>
+          <div class="page-heading"><h1 id="title">规则列表</h1><span id="pending" role="status"></span></div>
+          <form class="toolbar" id="toolbar" novalidate>
+            <button type="submit" name="command" value="refresh" id="refresh" data-action="refresh" aria-label="刷新" title="刷新">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-14-4m-2 6a8 8 0 0 0 14 4"/></svg>
+            </button>
+            <button type="submit" name="command" value="check" id="check" data-action="check" disabled>校验配置</button>
+            <button class="primary" type="submit" name="command" value="apply" id="apply" data-action="apply" hidden disabled>应用</button>
+          </form>
+        </header>
+        <p id="notice" role="status" tabindex="-1" hidden></p>
+        <div id="content" aria-busy="true"><p>正在加载…</p></div>
+
+        <section hidden id="guide" aria-labelledby="title">
+          <h2>启动与退出</h2>
+          <p id="host-help">首次使用请在「外部订阅」导入到「通用外网」，或填写 HTTPS 地址并更新缓存。配置好节点后运行 2-Start。关闭页面不会停止代理，在代理终端按 Ctrl+C 停止。</p>
+          <h2>配置与生效</h2>
+          <p>规则从上到下匹配，可按平台分别启用。运行时点击“应用”更新新连接，停止时下次启动读取保存的配置。系统 VPN 路由或 DNS 变化时会尝试自动更新。</p>
+          <p>在「外部订阅」导入 YAML 或节点链接。默认只取节点和分组，勾选导入规则后可预览规则顺序与兜底变化。</p>
+          <p>在「规则列表」填写域名或网段，选择出口或拒绝访问。「更多条件」可指定应用、端口和网络场景。第一条命中的规则生效，未命中时使用末尾的兜底出口。地理数据库随应用提供，可在「网络与更新设置」手动更新。</p>
+          <h2>检测与排查</h2>
+          <p>设置备用出口后，核心按需定期检测候选出口。查看日志、打开网络检测页和刷新统计只读取本机记录。</p>
+        </section>
+        <section hidden id="performance" aria-labelledby="title">
+          <section class="probe-panel">
+            <h2>当前线路</h2>
+            <p>通过已开启的 TUN 访问百度、微信公众平台和 Google。每站只发一次 HTTPS HEAD 请求，不会自动重试。</p>
+            <div class="probe-tools">
+              <button class="primary" type="button" id="probe-once">检测一次</button>
+              <output id="probe-result" role="status"></output>
+            </div>
+          </section>
+          <div class="section-head"><h2>本机记录</h2><button id="refresh-stats">刷新本地统计</button></div>
+          <section id="traffic" hidden aria-label="最近一次流量采样">
+            <div class="traffic-grid">
+              <div>活跃连接 <strong id="traffic-count"></strong></div>
+              <div>核心内存 <strong id="traffic-memory"></strong></div>
+              <div>下行 <strong id="traffic-down"></strong></div>
+              <div>上行 <strong id="traffic-up"></strong></div>
+            </div>
+            <p class="muted" id="sample-time"></p>
+          </section>
+          <p id="statistics" class="muted" role="status"></p>
+          <div class="table-wrap" hidden><table aria-label="网络性能"><thead><tr>
+            <th>探测路径</th><th>样本</th><th>失败</th><th>P50</th><th>P95</th><th>P99</th><th>TLS P95</th>
+          </tr></thead><tbody></tbody></table></div>
+        </section>
+      </div>
+      <section hidden id="editor" aria-labelledby="editor-title">
+        <form id="edit-form" novalidate>
+          <div class="detail-head">
+            <h2 id="editor-title">编辑</h2>
+            <button
+              type="submit"
+              form="cancel-form"
+              name="intent"
+              value="cancel"
+              id="close-editor"
+              data-action="close-editor"
+              aria-label="返回列表"
+            >
+              ← 返回
+            </button>
+          </div>
+          <div id="fields"></div>
+          <p class="error" id="form-error" role="alert" tabindex="-1"></p>
+          <footer>
+            <button
+              type="submit"
+              form="cancel-form"
+              name="intent"
+              value="cancel"
+              id="cancel-editor"
+              data-action="cancel-editor"
+            >
+              取消</button
+            ><button class="primary" type="submit">保存</button>
+          </footer>
+        </form>
+        <form id="cancel-form" novalidate></form>
+      </section>
+      <section hidden id="confirmation" aria-labelledby="confirm-title">
+        <div>
+          <h2 id="confirm-title">确认操作</h2>
+          <p id="confirm-text"></p>
+          <footer>
+            <button
+              type="button"
+              id="confirm-cancel"
+              data-action="confirm-cancel"
+            >
+              取消</button
+            ><button
+              type="button"
+              id="confirm-ok"
+              data-action="confirm-ok"
+              class="primary"
+            >
+              确认
+            </button>
+          </footer>
+        </div>
+      </section>
+      <section hidden id="node-browser" aria-labelledby="node-browser-title" aria-describedby="node-browser-summary">
+        <header class="detail-head node-browser-head">
+          <div>
+            <h2 id="node-browser-title">订阅节点</h2>
+            <p class="muted" id="node-browser-summary"></p>
+          </div>
+          <button type="button" id="node-browser-close">← 返回</button>
+        </header>
+        <div class="node-browser-tools">
+          <label for="node-search">筛选分组或节点</label>
+          <input id="node-search" type="search" autocomplete="off" placeholder="输入名称或地区">
+          <select id="node-filter" aria-label="节点范围"><option value="">全部分组</option><option value="stars">我的收藏</option><option value="recent">最近选用</option></select>
+          <form id="sort-nodes-form" novalidate>
+            <button type="submit" id="sort-nodes" aria-pressed="false">按延时排序</button>
+          </form>
+          <form id="test-all-form" novalidate>
+            <button type="submit" class="primary" id="test-all-nodes">测试全部节点</button>
+          </form>
+        </div>
+        <div class="row-actions">
+          <button type="button" id="test-reuse">测当前出口复用</button>
+          <span id="reuse-result" class="muted" role="status"></span>
+        </div>
+        <div id="node-browser-content" class="node-browser-content"></div>
+        <footer>
+          <button type="button" id="node-browser-done">完成</button>
+        </footer>
+      </section>
+    </main>
+  </body>
+</html>

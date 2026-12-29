@@ -1,0 +1,51 @@
+#desktop { display: grid; gap: 8px; margin-top: 12px; }
+#toggle-tun { gap: 8px; min-height: var(--medium); font-size: 13px; }
+#toggle-tun[data-op="stop"] { color: var(--danger); background: var(--surface); border-color: var(--control); }
+#toggle-tun[data-op="stop"]:enabled:hover { background: var(--danger-bg); border-color: var(--danger); }
+#desktop output:empty { display: none; }
+#desktop output { color: var(--danger); font-size: 12px; line-height: 1.6; }
+.desktop-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.desktop-tools label {
+  display: inline-flex;
+  width: 100%;
+  align-items: center;
+  gap: 7px;
+  min-height: var(--small);
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.desktop-tools input { margin: 0; }
+.desktop-tools button {
+  min-height: var(--small);
+  margin-left: -5px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  padding-inline: 5px;
+  border-color: transparent;
+}
+.desktop-tools button + button { margin-left: auto; }
+.desktop-tools #quit-app svg { width: 14px; height: 14px; }
+.desktop-tools button:enabled:hover { border-color: transparent; color: var(--accent); }
+.desktop-tools #quit-app:enabled:hover { color: var(--danger); }
+@media (max-width: 820px), (max-height: 560px) {
+  #desktop { display: contents; }
+  #toggle-tun { grid-area: 1 / 2; min-width: 84px; }
+  .desktop-tools { grid-column: 1 / -1; gap: 4px 12px; }
+  .desktop-tools label { width: auto; margin-right: auto; }
+  .desktop-tools button + button { margin-left: -5px; }
+  #desktop output { grid-column: 1 / -1; }
+}
+@media (max-width: 475px) {
+  #desktop { gap: 4px; }
+  .desktop-tools { gap: 2px 8px; }
+  .desktop-tools #quit-app svg { display: none; }
+  #toggle-tun { min-width: 76px; }
+}
+
+#close-hint { font-size: 12px; color: var(--muted); line-height: 1.5; grid-column: 1 / -1; }
+#hide-app { color: var(--accent); }
+@media (min-width: 821px) and (min-height: 561px) {
+  .desktop-tools #hide-app { order: -1; width: 100%; margin: 0; border-color: var(--line); }
+}

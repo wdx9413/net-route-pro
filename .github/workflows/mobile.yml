@@ -1,0 +1,46 @@
+name: Mobile
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'sync/**']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: mobile/core/go.mod
+          cache: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Check preinstalled Android SDK
+        run: |
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/aapt2"
+      - run: cd mobile/core && go test -mod=readonly -tags with_gvisor ./...
+      - run: mobile/android/build.sh
+  apple:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: mobile/core/go.mod
+          cache: false
+      - run: cd mobile/core && go test -mod=readonly -tags with_gvisor ./...
+      - run: mobile/ios/check.sh
+      - run: ARCH=arm64 mobile/ios/build.sh iphonesimulator
+      - run: ARCH=arm64 mobile/ios/build.sh iphoneos
+      - name: Launch the app in an isolated iPhone simulator
+        timeout-minutes: 8
+        run: mobile/ios/smoke.sh
