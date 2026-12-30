@@ -1,6 +1,8 @@
 Unicode true
 Name "ViaSwitch Pro"
 OutFile "${OUTPUT}"
+Icon "${APP_ICON}"
+UninstallIcon "${APP_ICON}"
 RequestExecutionLevel admin
 InstallDir "$PROGRAMFILES64\ViaSwitchPro"
 Page instfiles
@@ -98,6 +100,7 @@ Section
   CreateShortcut "$SMPROGRAMS\ViaSwitch Pro.lnk" "$INSTDIR\ViaSwitchPro.exe"
   CreateShortcut "$DESKTOP\ViaSwitch Pro.lnk" "$INSTDIR\ViaSwitchPro.exe"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\ViaSwitchPro" "DisplayName" "ViaSwitch Pro"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\ViaSwitchPro" "DisplayIcon" '"$INSTDIR\ViaSwitchPro.exe",0'
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\ViaSwitchPro" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   IfFileExists "$INSTDIR\NetworkService\client\access" 0 done
   ${If} $ServiceResult == 0

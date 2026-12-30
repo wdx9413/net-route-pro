@@ -29,6 +29,7 @@ const names = {
   exits: "出口管理",
   logs: "日志记录",
   performance: "网络检测",
+  environment: "环境检测",
   guide: "使用说明",
 };
 const button = (text, action, id = "", extra = "") =>
@@ -85,7 +86,7 @@ const date = (t) =>
     : "尚未更新";
 function notify(message, error = false) {
   const n = $("#notice");
-  n.hidden = false;
+  n.hidden = !error && message === $("#pending").textContent + "。";
   n.className = error ? "error" : "";
   n.textContent = message;
 }
@@ -157,7 +158,7 @@ async function reload() {
     if (seq !== profileRequest) return;
     editorRequest++;
     state = undefined;
-    $("#performance").hidden = $("#guide").hidden = true;
+    $("#environment").hidden = $("#performance").hidden = $("#guide").hidden = true;
     $("#toolbar").hidden = $("#content").hidden = false;
     $("#check").disabled = true;
     showStatusMessage("无法读取代理状态", "unknown");
@@ -185,7 +186,7 @@ async function act(payload) {
     notify(result.message);
     await reload();
   } catch (e) {
-    notify(e.message, true);
+    if (payload.op !== "update") notify(e.message, true);
     failure = e;
   } finally {
     busy = false;
@@ -232,7 +233,7 @@ function valid(name, message) {
   const details = e.closest("details");
   if (details) details.open = true;
   e.setAttribute("aria-invalid", "true");
-  e.setAttribute("aria-describedby", "form-error");
+  e.setAttribute("aria-errormessage", "form-error");
   e.focus();
   throw new Error(message);
 }
@@ -255,29 +256,20 @@ const main = $("main");
 const editor = $("#editor");
 const nodes = $("#node-browser");
 const confirmation = $("#confirmation");
-function showDetail(section) {
-  if (section.hidden) {
-    if (editor.hidden && section !== editor) editorRequest++;
-    const previous = main.querySelector(":scope > :not([hidden])");
-    section.origin = {previous, scroll:main.scrollTop, focus:document.activeElement};
-    previous.hidden = true;
-    section.hidden = false;
+// The node list is a separate workspace. Dialogs leave its content and
+// scroll position intact, including when a confirmation overlays the editor.
+function showDialog(dialog) {
+  if (dialog.hidden) {
+    dialog.hidden = false;
+    dialog.showModal();
   }
-  main.scrollTop = 0;
-  const heading = section.querySelector("h2");
-  heading.tabIndex = -1;
-  heading.focus();
 }
-function returnToList(section) {
-  if (section.hidden) return;
-  const {previous, scroll, focus} = section.origin;
-  section.hidden = true;
-  section.origin = null;
-  previous.hidden = false;
-  main.scrollTop = scroll;
-  focus.focus({preventScroll:true});
+function closeDialog(dialog) {
+  dialog.close();
+  dialog.hidden = true;
 }
-function openEditor(title, html, fn, submitLabel = "保存") {
+function openEditor(title, html, fn, submitLabel = "保存", trackChanges = true) {
+  editor.trackChanges = trackChanges;
   editorRequest++;
   editRevision = state.revision;
   submitEdit = fn;
@@ -287,9 +279,11 @@ function openEditor(title, html, fn, submitLabel = "保存") {
   $("#fields").innerHTML = html;
   $("#form-error").textContent = "";
   dirty = false;
-  showDetail(editor);
+  showDialog(editor);
+  $("#fields").scrollTop = 0;
+  $("#editor-title").focus({preventScroll:true});
 }
-function confirmAction(title, text, ok = "确认") {
+function confirmAction(title, text, ok = "确认", danger = false) {
   return new Promise((resolve) => {
     if (!confirmation.hidden) return resolve(false);
     $("#confirm-title").textContent = title;
@@ -297,18 +291,20 @@ function confirmAction(title, text, ok = "确认") {
     $("#confirm-text").tabIndex = text.includes("\n") ? 0 : -1;
     $("#confirm-text").scrollTop = 0;
     $("#confirm-ok").textContent = ok;
+    $("#confirm-ok").classList.toggle("danger",danger);
+    if (editor.hidden) editorRequest++;
     const done = (value) => {
-      returnToList(confirmation);
+      closeDialog(confirmation);
       resolve(value);
     };
     $("#confirm-ok").onclick = () => done(true);
     $("#confirm-cancel").onclick = () => done(false);
-    showDetail(confirmation);
+    showDialog(confirmation);
     $("#confirm-cancel").focus();
   });
 }
 function dismissEditor() {
-  returnToList(editor);
+  closeDialog(editor);
   $("#fields").textContent = "";
   dirty = false;
 }
@@ -319,7 +315,7 @@ async function closeEditor() {
     !(await confirmAction(
       "放弃未保存的修改？",
       "当前表单内容尚未保存。",
-      "放弃修改",
+      "放弃修改", true,
     ))
   )
     return;
@@ -335,24 +331,41 @@ function editScene() {
     f => act({op:"scene",revision:editRevision,scene:f.get("scene"),
       scene_links:Object.fromEntries(scenes.map(s => [s,f.get(s).trim()]).filter(pair => pair[1]))}));
 }
+function filePicker(id, accept, title, help) {
+  return `<label class="file-picker" for="${id}">
+    <input type="file" id="${id}" name="file" accept="${accept}" aria-label="${title}" aria-describedby="${id}-help">
+    <span>${title}</span><span class="file-name" aria-hidden="true">未选择文件</span>
+    <small class="help" id="${id}-help">${help}</small></label>`;
+}
+function bindFilePicker(id) {
+  const input = $(id);
+  input.onchange = () => {
+    input.parentElement.querySelector(".file-name").textContent = input.files[0]?.name || "未选择文件";
+  };
+}
 async function ruleBackup() {
   const current = ++editorRequest;
   const data = JSON.stringify(await api("/api/action",{op:"backup_rules"}),null,2);
   if (current !== editorRequest) return;
   openEditor("备份与恢复规则",
-    '<p class="help">只包含自定义规则和兜底出口，可能含内部地址、应用名和备用节点名。请妥善保存。换设备后请核对平台、进程、网卡与场景。</p>' +
-    `<a download="via-switch-pro.json" href="data:application/json;charset=utf-8,${encodeURIComponent(data)}">下载规则备份</a>` +
-    field("当前备份（可复制）","current",data,"textarea") +
-    field("恢复时粘贴备份内容","restore","","textarea") +
-    '<label>或选择备份文件 <input type="file" id="rule-file" accept=".json"></label>', async f => {
+    '<div class="backup-head"><h3>当前规则</h3>' +
+    `<a download="via-switch-pro.json" href="data:application/json;charset=utf-8,${encodeURIComponent(data)}">下载规则备份</a></div>` +
+    '<p class="help">只备份自定义规则和兜底出口。文件可能含内部地址、应用名和备用节点名，请妥善保管。</p>' +
+    '<details class="backup-content"><summary>查看或复制备份内容</summary>' +
+    field("当前备份","current",data,"textarea") + '</details>' +
+    '<h3 class="restore-title">从备份恢复</h3>' +
+    filePicker("rule-file",".json","选择 JSON 文件","换设备后请核对平台、进程、网卡与场景。") +
+    '<button type="button" id="clear-rule-file" hidden>移除文件</button>' +
+    field("或粘贴备份内容","restore","","textarea"), async f => {
       const seq = editorRequest;
       const file = $("#rule-file").files[0];
       const raw = file ? await readYaml(file) : requireText(f,"restore");
       if (seq !== editorRequest) return false;
       checkImportSize(new window.Blob([raw]).size);
+      const source = file ? "file" : "restore";
       let doc;
-      try { doc = JSON.parse(raw); } catch { valid("restore","无法读取 JSON，请检查备份内容。"); }
-      if (!Array.isArray(doc?.rules)) valid("restore","缺少规则列表。");
+      try { doc = JSON.parse(raw); } catch { valid(source,"无法读取 JSON，请检查备份内容。"); }
+      if (!Array.isArray(doc?.rules)) valid(source,"缺少规则列表。");
       const ids = [...new Set([doc.fallback,...doc.rules.flatMap(r => [r?.target,r?.backup])])]
         .filter(id => id && !blockActions.some(([key]) => key === id));
       const revision = editRevision;
@@ -370,6 +383,17 @@ async function ruleBackup() {
       return false;
     },"核对出口");
   $("#f-current").readOnly = true;
+  bindFilePicker("#rule-file");
+  const picker = $("#rule-file"), clear = $("#clear-rule-file");
+  picker.addEventListener("change", () => {
+    clear.hidden = !picker.files.length;
+    $("#f-restore").disabled = !clear.hidden;
+  });
+  clear.onclick = () => {
+    picker.value = "";
+    picker.dispatchEvent(new Event("change"));
+    $("#f-restore").focus();
+  };
 }
 function testRule() {
   openEditor("测试已保存的规则",
@@ -387,15 +411,20 @@ function testRule() {
           observation.chains.join(" → ")].filter(Boolean).join(" · ") : history ? "没有匹配的连接" : "已关闭本机记录"
       ].join("\n");
       return false;
-    }, "测试");
+    }, "测试", false);
 }
-function accessFields(rule, name) {
+function outletField(name, options, value, manage) {
+  const field = select("访问出口", name, options, value);
+  return manage ? '<div class="rule-outlet">' + field +
+    '<button type="button" data-action="goto-exits">管理出口</button></div>' : field;
+}
+function accessFields(rule, name, manage = false) {
   const blocked = rule.target.startsWith("REJECT");
   const options = targets();
   const selected = blocked ? rule.saved_route?.target : rule.target;
   if (!options.some(([id]) => id === selected)) options.unshift(["", "请选择访问出口"]);
   return select("访问策略", "access", [["allow","允许访问"],["deny","禁止访问"]], blocked ? "deny" : "allow") +
-    select("访问出口", name, options, selected) +
+    outletField(name, options, selected, manage) +
     '<details id="deny-options"><summary>阻断方式</summary>' +
     select("命中时", "deny_mode", [["REJECT","立即拒绝"],["REJECT-DROP","静默丢弃，等待超时"]], rule.target) + '</details>';
 }
@@ -416,34 +445,33 @@ function selectedAction(form, name) {
   if (!form.get(name)) valid(name, "请选择访问出口。");
   return form.get(name);
 }
-function editRule(id, host = "", ip = "", beforeId = "", block = false) {
+function editRule(id, host = "", ip = "", beforeId = "", selectTarget = false) {
   const existing = state.config.rules.find((r) => r.id === id);
   const r = existing || {
     id: "r" + Date.now().toString(36),
     name: host ? host + " 的访问规则" : "",
     domains: host ? [host] : [],
     cidrs: ip ? [ip.includes(":") ? ip + "/128" : ip + "/32"] : [],
-    ...(block && block.process ? {processes:[block.process]} : {}),
-    ...(block && block.port ? {ports:[Number(block.port)]} : {}),
-    target: block ? "REJECT" : state.config.rules.find((r) => r.kind === "fallback").target,
+    target: selectTarget ? "" : state.config.rules.find((r) => r.kind === "fallback").target,
     platforms: platformOptions.map(([id]) => id),
     enabled: true,
     kind: 'domain',
     domain_match: host ? 'exact' : 'suffix',
   };
   const local = r.kind === "local";
+  const fromLog = host || ip;
   const sets = state.config.rules.filter(x => x.kind === "domain" && x.id !== r.id && !x.use_set &&
     [x.domains,x.cidrs,x.geosite,x.geoip].some(v => v?.length)).map(x => [x.id,x.name]);
   const proxies = outlets().filter(x => x.type === "proxy");
   openEditor(
-    id ? "编辑规则" : "添加规则",
+    id ? "编辑规则" : host || ip ? "创建规则" : "添加规则",
     field("规则名称", "name", r.name) + '<div class="rule-pair">' +
-      (local ? select("访问出口", "target", targets(), r.target) : accessFields(r, "target")) + "</div>" +
+      (local ? outletField("target", targets(), r.target, !fromLog) : accessFields(r, "target", !fromLog)) + "</div>" +
       (local ? "" : `<div id="failover" hidden>
         <label class="checklabel"><input id="auto-backup" type="checkbox" name="auto_backup"> 此规则的主出口不可用时切换备用线路</label>
         <div id="backup-choice"></div></div>`) +
       '<p id="block-note" class="help" hidden>只禁止命中的新连接。新规则排在本机规则之后，已有规则保留原顺序，前面的放行规则可能优先生效。</p>' +
-      '<p class="help"><button type="button" data-action="goto-exits">前往出口管理添加出口</button></p>' +
+      (fromLog && existing ? '<p class="help">正在编辑整条规则，修改会影响其中的所有地址。</p>' : "") +
       '<div class="rule-pair">' + field(
         "域名",
         "domains",
@@ -453,13 +481,13 @@ function editRule(id, host = "", ip = "", beforeId = "", block = false) {
       ) +
       field("IP 网段", "cidrs", (r.cidrs || []).join("\n"), "textarea", "每行一个 IP 或网段，如 192.0.2.1 或 192.0.2.0/24。") + "</div>" +
       select("域名匹配", "domain_match", [["suffix", "域名及其子域名"], ["exact", "仅匹配此域名"], ["keyword", "包含指定关键词"]], r.domain_match || 'suffix') +
-      '<div class="geo-fields">' +
+      `<details class="geo-options" ${r.geosite?.length || r.geoip?.length ? "open" : ""}><summary>地理分类 · GEOSITE 和 GEOIP</summary><div class="geo-fields">` +
       field("GEOSITE 域名集合", "geosite", (r.geosite || []).join("\n"), "textarea", "每行一个标签，如 cn、google。") +
       field("GEOIP 地址集合", "geoip", (r.geoip || []).join("\n"), "textarea", "每行一个标签，如 cn、lan。") +
-      '</div><label class="checklabel" hidden><input type="checkbox" id="f-no_resolve" name="no_resolve"> 匹配网段和 GEOIP 时跳过 DNS 解析<small class="help">默认仅网段跳过解析。勾选或取消会同时修改两类条件。</small></label>' +
+      '</div></details><label class="checklabel" hidden><input type="checkbox" id="f-no_resolve" name="no_resolve"> 匹配网段和 GEOIP 时跳过 DNS 解析<small class="help">默认仅网段跳过解析。勾选或取消会同时修改两类条件。</small></label>' +
       (r.scene ? select("适用场景","scene",[["","所有场景"],...sceneOptions],r.scene) : "") +
       (r.expires_at ? select("有效期","duration",[["keep","保留原到期时间 "+date(r.expires_at)],["","永久"]],"keep") : "") +
-      `<details id="advanced" ${block || r.use_set || r.processes?.length || r.interface_when || r.strict || r.transport || r.ports?.length ? "open" : ""}><summary>更多条件 · 应用、端口和地址引用</summary>` +
+      `<details id="advanced" ${r.use_set || r.processes?.length || r.interface_when || r.strict || r.transport || r.ports?.length ? "open" : ""}><summary>更多条件 · 应用、端口和地址引用</summary>` +
       (local ? "" : select("复用其他规则的地址集合", "use_set", [["","使用本条地址"],...sets], r.use_set) +
         '<small class="help">引用时请留空本条地址。来源规则停用后仍可复用，修改地址将同步生效。</small>' +
         select("快速选择应用","recent",[["","手动填写"],["*","所有应用（清空进程限制）"],...(state.config.recent_apps || []).map(p => [p,p])],"") +
@@ -496,9 +524,9 @@ function editRule(id, host = "", ip = "", beforeId = "", block = false) {
       if (domains.some((d) => !d))
         valid("domains", "请填写有效域名，不要包含星号或 URL。");
       const target = selectedAction(f, "target");
-      if (!id && target.startsWith("REJECT")) beforeId = state.config.rules[1].id;
-      if ((block || (existing && !r.target.startsWith("REJECT"))) && target.startsWith("REJECT") && !await confirmAction("确认阻断范围？",
+      if ((fromLog || (existing && !r.target.startsWith("REJECT"))) && target.startsWith("REJECT") && !await confirmAction("确认阻断范围？",
         [processes.join("、") || "所有应用",portText.join("、") || "全部端口",...domains,...cidrs,...geosite,...geoip,sets.find(([id]) => id === f.get("use_set"))?.[1]].filter(Boolean).join(" · "),"保存阻断")) return false;
+      const insertBefore = !id && target.startsWith("REJECT") ? state.config.rules[1].id : beforeId;
       const duration = f.get("duration");
       const backup = f.has("auto_backup") ? f.get("backup") : "";
       if (f.has("auto_backup") && !backup) valid("backup","请选择备用线路，或关闭自动切换。");
@@ -506,7 +534,7 @@ function editRule(id, host = "", ip = "", beforeId = "", block = false) {
       return act({
         op: "rule",
         revision: editRevision,
-        ...(beforeId ? { before_id: beforeId } : {}),
+        ...(insertBefore ? { before_id: insertBefore } : {}),
         item: {
           ...r,
           kind: r.kind || 'domain',
@@ -607,7 +635,7 @@ function editSubscription(id) {
       field(
         "订阅地址",
         "url",
-        s.url === "https://example.invalid/subscription" ? "" : s.url || "",
+        s.url === templateUrl ? "" : s.url || "",
         "url",
         id
           ? "修改地址后自动更新缓存。"
@@ -644,25 +672,30 @@ function editSubscription(id) {
   );
 }
 const importKinds = [["yaml", "粘贴 YAML"], ["file", "本地 YAML 文件"], ["links", "粘贴节点链接"], ["https", "HTTPS 订阅地址"]];
+const templateUrl = "https://example.invalid/subscription";
+function emptySubscription(s) {
+  return s.id === "primary" && s.url === templateUrl && !s.cached && !s.target;
+}
 function editImport(id) {
   const sources = state.config.subscriptions;
-  const emptyDefault = sources.find(s => s.id === "primary" && s.url === "https://example.invalid/subscription" && !s.cached && !s.target);
+  const emptyDefault = sources.find(emptySubscription);
   if (!id && emptyDefault) id = emptyDefault.id;
   const sourceName = (value) => sources.find(s => s.id === value)?.name || "";
   openEditor(
     "导入订阅",
     '<div id="import-fields"><div class="import-options">' +
-      select("保存到", "source_id", [["", "新建订阅"], ...sources.map(s => [s.id, `替换 · ${s.name}（${s.id}）`])], id) +
+      select("保存到", "source_id", [["", "新建订阅"], ...sources.map(s => [s.id, emptySubscription(s) ? s.name : `替换 · ${s.name}（${s.id}）`])], id) +
       field("订阅名称", "name", sourceName(id)) + '</div>' +
       select("导入方式", "kind", importKinds, emptyDefault && id === emptyDefault.id ? "https" : "yaml") +
       field("YAML 内容", "yaml", "", "textarea", "粘贴包含节点或分组的 Clash 配置。导入后保存在本机。") +
-      '<label class="field" for="f-file"><span>本地 YAML 文件</span><input type="file" id="f-file" name="file" accept=".yaml,.yml" aria-describedby="file-help"><small id="file-help" class="help">请选择 UTF-8 编码的 Clash 配置文件。</small></label>' +
+      filePicker("f-file",".yaml,.yml","选择 YAML 文件","请选择 UTF-8 编码的 Clash 配置文件。") +
       field("节点链接", "links", "", "textarea", "支持 VLESS、Hysteria 2、Trojan 和 SS，每行一个链接。") +
       field("订阅地址", "https", "", "url", "预览时将通过本机服务读取 HTTPS 订阅。后续更新缓存只更新节点和分组。") +
       '<label class="checklabel"><input id="f-include_rules" type="checkbox" name="include_rules"> 同时导入分流规则和兜底出口</label>' +
       '<p class="help">请只导入可信来源。勾选后，规则会排在现有自定义规则前，MATCH 会修改兜底。请求总大小不超过 256,000 字节。</p></div>',
     previewImport, "预览导入",
   );
+  bindFilePicker("#f-file");
   let previousName = sourceName(id);
   $("#f-source_id").onchange = () => {
     const name = $("#f-name");
@@ -1120,6 +1153,7 @@ const renderExits = () =>
               ) +
               '</p><div class="row-actions">' +
               button("编辑", "edit-exit", x.id) +
+              (type === "proxy" ? button("检测与保护", "inspect-exit", x.id) : "") +
               (isProtectedExit(x) ? "" : button("删除", "delete-exit", x.id)) +
               "</div></section>",
           )
@@ -1209,25 +1243,31 @@ function quotaText(q) {
   return esc(items.join(" · "));
 }
 function renderSubscriptions(c) {
-  const ready = c.subscriptions.some(s => s.nodes.length);
-  const first = c.subscriptions[0];
-  const fresh = $("#desktop[data-pro]") && c.subscriptions.length === 1 && first.id === "primary" &&
-    first.url === "https://example.invalid/subscription" && !first.target && !first.cached;
+  const sources = c.subscriptions.filter(s => !emptySubscription(s));
+  const fresh = $("#desktop[data-pro]") && !sources.length && c.subscriptions.some(emptySubscription);
   if (fresh && !c.setup_done) return welcome();
+  if (!sources.length) return `
+    <section class="subscriptions first-use">
+      <h2>订阅来源与缓存 <span class="badge">0</span></h2>
+      <p>还没有外部订阅。导入订阅链接、YAML 文件或节点后，可以在「分组与节点」测速。</p>
+      <div class="subscription-tools">
+        ${button("导入第一条线路", "import-sub", "", 'class="primary"')}
+        ${fresh ? button("开始引导","show-setup") : button("添加订阅", "new-sub")}
+      </div>
+    </section>`;
+  const ready = sources.some(s => s.nodes.length);
   return `
-  ${ready
-    ? '<p class="intro muted">在「分组与节点」测速，去「出口管理」选择节点。更新缓存后，运行中的代理需要重新应用。</p>'
-    : `<section class="first-use"><h2>先添加一条线路</h2><p>已有链接、YAML 文件或节点？直接导入。导入后先到「分组与节点」测速，无需开启代理。</p>
-        ${button("导入第一条线路", "import-sub", "", 'class="primary"')}${fresh ? button("开始引导","show-setup") : ""}</section>`}
+  <p class="intro muted">${ready ? "到「分组与节点」测速，在「出口管理」选择节点。" : "还没有可用节点，请检查订阅地址并更新缓存。"}代理运行时，更新后需点「应用」。</p>
   <div class="grid subscriptions">
-    <div class="section-head"><h2>订阅来源与缓存 <span class="badge">${c.subscriptions.length}</span></h2>
-      <div class="subscription-tools">${ready ? button("导入订阅", "import-sub") : ""}${button("添加订阅", "new-sub")}</div></div>
-    ${c.subscriptions.map((s) => `
+    <div class="section-head"><h2>订阅来源与缓存 <span class="badge">${sources.length}</span></h2>
+      <div class="subscription-tools">${button("导入订阅", "import-sub")}${button("添加订阅", "new-sub")}</div></div>
+    ${sources.map((s) => `
       <section class="panel">
-        <div><h3>${esc(s.name)}</h3><p class="source-address">${s.local ? "本地导入" : s.url ? esc(s.url.split("/").slice(0,3).join("/").split("?")[0]) : "未设置订阅地址"}</p></div>
+        <div><h3>${esc(s.name)}</h3><p class="source-address">${s.local ? "本地导入" : s.url && s.url !== templateUrl ? esc(s.url.split("/").slice(0,3).join("/").split("?")[0]) : "未设置订阅地址"}</p></div>
         <div>${s.nodes.length} 个节点 · ${s.groups.length} 个分组<p>${quotaText(s.quota)}</p><p class="muted">${s.local ? "导入时间" : "缓存更新"}：${date(s.updated_at)}</p></div>
         <div class="row-actions">${s.local ? button("重新导入", "import-sub", s.id) : button("编辑订阅", "edit-sub", s.id) + button("更新缓存", "update", s.id)}${button("分组与节点", "browse-nodes", s.id)}${button("删除", "delete-sub", s.id)}</div>
-      </section>`).join("") || '<p class="empty">还没有外部订阅。可导入已有配置，或添加订阅地址后更新缓存。</p>'}
+        <p class="subscription-error error" role="alert" hidden></p>
+      </section>`).join("")}
   </div>`;
 
 }
@@ -1407,7 +1447,14 @@ function openNodeBrowser(sourceId) {
   $("#node-filter").value = "";
   $("#node-search").value = "";
   renderNodeBrowserContent();
-  showDetail(nodes);
+  if (nodes.hidden) {
+    editorRequest++;
+    nodes.origin = {scroll:main.scrollTop, focus:document.activeElement};
+    $("#overview").hidden = true;
+    nodes.hidden = false;
+  }
+  main.scrollTop = 0;
+  $("#node-browser-title").focus();
 }
 function clearOverlappingResults(indexes) {
   for (const id of nodeBrowser.groupResults.keys()) {
@@ -1493,22 +1540,72 @@ async function render() {
     if (a.getAttribute("data-page") === page) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
-  const utility = page === "guide" || page === "performance";
+  const utility = ["guide", "performance", "environment"].includes(page);
   $("#toolbar").hidden = $("#pending").hidden = $("#content").hidden = utility;
+  $("#environment").hidden = page !== "environment";
   $("#guide").hidden = page !== "guide";
   $("#performance").hidden = page !== "performance";
   if (utility) {
     $("#notice").hidden = true;
-    if (page === "performance") $("#performance").dispatchEvent(new Event("activate"));
+    if (page !== "guide") document.getElementById(page).dispatchEvent(new Event("activate"));
     return;
   }
   const pageRender = pages[page];
   if (pageRender) {
+    const query = $("#rule-filter")?.value;
     $("#content").innerHTML = pageRender(state.config);
     if ($("#setup-form")) bindSetup();
-    if (page === "rules") window.ruleFeature.bindFilter($("#content"));
+    if (page === "rules") window.ruleFeature.bindFilter($("#content"),query);
   } else await renderLogs();
 }
+function exactLogRule(host, ip) {
+  const cidr = ip ? ip + (ip.includes(":") ? "/128" : "/32") : "";
+  return state.config.rules.find(r=>r.kind==="domain" &&
+    (host && r.domain_match==="exact" && r.domains.includes(host) || cidr && r.cidrs?.includes(cidr)));
+}
+
+function generalDomainRules() {
+  return state.config.rules.filter(r=>r.kind==="domain" && r.enabled && r.domains.length &&
+    rulePlatforms(r).includes(state.runtime.platform) && r.domain_match!=="keyword" &&
+    !r.ports?.length && !r.processes?.length && !r.transport && !r.use_set && !r.interface_when &&
+    !r.expires_at && !r.scene);
+}
+function savedDomainRule(eligible, host) {
+  return eligible.find(r=>r.domains.some(d=>d===host || (r.domain_match!=="exact" && host.endsWith("."+d))));
+}
+function chooseLogRule(host, change) {
+  const rules = state.config.rules;
+  const eligible = generalDomainRules();
+  const existing = savedDomainRule(eligible, host);
+  if (!change && existing) return notify(host + " 已在规则「" + existing.name + "」中，保存的修改需应用后才会生效。");
+  const editable = rule=>!rule.target.startsWith("REJECT") && !rules.some(other=>other.use_set===rule.id);
+  if (existing && !editable(existing)) return notify("阻断或共享规则请到规则列表调整。",true);
+  const move = existing?.domains.includes(host);
+  const removeEmpty = move && existing.domains.length===1 && !["cidrs","geoip","geosite"].some(k=>existing[k]?.length);
+  const choices = eligible.filter(r=>r!==existing && editable(r));
+  if (!choices.length) return notify("没有可加入的通用域名规则，请点「创建规则」。",true);
+  openEditor(change ? "更换规则" : "加入规则",
+    `<p class="fallback-host">${esc(host)}</p>` +
+    (existing ? `<p>当前规则 · ${esc(existing.name)}</p>` : "") +
+    select("已有规则","rule_id",[["","请选择规则"],...choices.map(r=>[r.id,r.name])],"") +
+    '<p class="help" id="join-scope"></p><p class="help">保存后需应用并重新连接。</p>',
+    async form=>{
+      const rule=choices.find(r=>r.id===form.get("rule_id"));
+      if (!rule) valid("rule_id","请选择要加入的规则。");
+      if (!change) return act({op:"rule",revision:editRevision,item:{...rule,domains:[...rule.domains,host]}});
+      if (removeEmpty && !await confirmAction("移除空规则？",`移走 ${host} 后，「${existing.name}」将为空，确认同时移除该规则？`,"更换并移除")) return false;
+      return act({op:"change_domain_rule",revision:editRevision,host,rule_id:rule.id,
+        ...(removeEmpty ? {remove_empty:existing.id} : {})});
+    },"保存到规则");
+  const picker=$("#f-rule_id");
+  picker.onchange=()=>{
+    const rule=choices.find(r=>r.id===picker.value);
+    $("#join-scope").textContent=!rule ? "" : rule.domain_match==="exact" ?
+      (move && existing.domain_match!=="exact" ? "仅移动这个域名，子域名将不再由原后缀匹配。" : "仅匹配这个完整域名。") :
+      "后缀匹配，包含子域名，不扩大到上级域名。";
+  };
+}
+
 async function renderLogs() {
   const current = ++requestId;
   $("#content").innerHTML = '<p class="muted">正在读取日志…</p>';
@@ -1516,8 +1613,10 @@ async function renderLogs() {
     const data = await api("/api/logs?q=" + encodeURIComponent(logQuery) + "&page=" + logPage + "&view=" + logView + "&order=" + logOrder);
     if (current !== requestId || page !== "logs") return;
     logPage = data.page;
+    const eligible = generalDomainRules();
     $("#content").innerHTML = window.logFeature.render(data, {
-      button, date, esc, logView, logQuery, logOrder,
+      button, date, esc, logView, logQuery, logOrder, targetName, normalizeDomain, exactLogRule,
+      savedRule: host => savedDomainRule(eligible, host),
     });
   } catch (e) {
     if (current !== requestId || page !== "logs") return;
@@ -1527,12 +1626,16 @@ async function renderLogs() {
   }
 }
 $("#edit-form").oninput = () => {
-  dirty = true;
+  dirty = editor.trackChanges;
 };
 $("#edit-form").onsubmit = async (e) => {
   e.preventDefault();
   if (busy) return;
   $("#form-error").textContent = "";
+  for (const input of editor.querySelectorAll("[aria-invalid]")) {
+    input.removeAttribute("aria-invalid");
+    input.removeAttribute("aria-errormessage");
+  }
   try {
     if (await submitEdit(new FormData(e.currentTarget))) dismissEditor();
   } catch (err) {
@@ -1592,18 +1695,28 @@ function closeNodes() {
   clearTimeout(nodeSearchTimer);
   nodeBrowser.generation = ++nodeBrowserGeneration;
   nodeBrowser.query = "";
-  returnToList(nodes);
+  if (nodes.hidden) return;
+  nodes.hidden = true;
+  $("#overview").hidden = false;
+  main.scrollTop = nodes.origin.scroll;
+  nodes.origin.focus.focus({preventScroll:true});
+  nodes.origin = null;
 }
 $("#node-browser-close").onclick = $("#node-browser-done").onclick = closeNodes;
-document.addEventListener("keydown", e => {
-  if (e.key !== "Escape" || busy || e.isComposing) return;
+function cancelTopLayer(e) {
+  if (!confirmation.hidden || !editor.hidden) e.preventDefault();
+  if (busy) return;
   if (!confirmation.hidden) $("#confirm-cancel").click();
   else if (!editor.hidden) closeEditor();
   else if (!nodes.hidden) closeNodes();
+}
+editor.oncancel = confirmation.oncancel = cancelTopLayer;
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !e.isComposing) cancelTopLayer(e);
 });
 $("#toolbar").onsubmit = (e) => {
   e.preventDefault();
-  if (e.submitter.value === "refresh" && $("#overview").hidden) refreshStatus(profileRequest);
+  if (e.submitter.value === "refresh" && (!editor.hidden || !confirmation.hidden || !nodes.hidden)) refreshStatus(profileRequest);
   else if (e.submitter.value === "refresh") reload();
   else act({ op: e.submitter.value }).catch(() => {});
 };
@@ -1624,6 +1737,7 @@ async function navigate() {
   }
   if (!nodes.hidden) closeNodes();
   main.scrollTop = 0;
+  $("#notice").hidden = true;
   render();
 }
 window.addEventListener("hashchange", navigate);
@@ -1696,25 +1810,40 @@ document.addEventListener("click", async (e) => {
     else if (a === "scene") editScene();
     else if (a === "backup-rules") await ruleBackup();
     else if (a === "test-rule") testRule();
-    else if (a === "log-view-blocked" || a === "log-view-connections" || a === "log-view-events") { logView = a.slice(9); logPage = 1; await renderLogs(); }
+    else if (a === "assign-fallback") editRule("",id,"",state.config.rules.at(-1).id,true);
+    else if (a === "join-rule" || a === "change-rule") chooseLogRule(id,a === "change-rule");
+    else if (["log-view-fallback","log-view-fallback-all","log-view-blocked","log-view-connections","log-view-events"].includes(a)) {
+      logView = a.slice(9);
+      logPage = 1;
+      await renderLogs();
+    }
     else if (a === "log-sort") { logOrder = logOrder === "duration" ? "recent" : "duration"; logPage = 1; await renderLogs(); }
-    else if (a === "connection-block") editRule("", b.dataset.host, b.dataset.ip, state.config.rules[1].id, b.dataset);
     else if (a === "connection-route") {
       const host = b.dataset.host || "", ip = b.dataset.ip || "";
-      const cidr = ip ? ip + (ip.includes(":") ? "/128" : "/32") : "";
-      const exact = state.config.rules.find((r) => r.kind === "domain" && (host && r.domain_match === "exact" && r.domains.includes(host) || cidr && r.cidrs?.includes(cidr)));
-      const target = state.config.rules.find((r) => r.kind === "fallback").target;
-      if (!target.startsWith("REJECT") && !outlets().some((x) => x.id === target)) { notify("请先到出口管理添加可用出口。", true); return; }
-      const before = state.config.rules.find((r) => r.kind !== "local" && r.kind !== "fallback");
-      editRule(exact?.id || "", host, ip, before?.id || state.config.rules[state.config.rules.length - 1].id);
+      const exact = exactLogRule(host,ip);
+      editRule(exact?.id || "", host, ip, state.config.rules[1].id);
     }
     else if (a === "settings") await editSettings();
     else if (a === "update-geo") await updateGeo();
     else if (a === "fallback") editFallback();
+    else if (a === "inspect-exit") {
+      $("#environment").dataset.exit = id;
+      location.hash = "environment";
+    }
     else if (a === "edit-exit") await editExit(id);
     else if (a === "new-direct" || a === "new-proxy")
       await editExit("", a === "new-direct" ? "direct" : "proxy");
-    else if (a === "update") await act({ op: "update", id });
+    else if (a === "update") {
+      const error = b.closest(".panel").querySelector(".subscription-error");
+      error.hidden = true;
+      $("#notice").hidden = true;
+      try {
+        await act({ op: "update", id });
+      } catch (err) {
+        error.textContent = "更新失败，" + err.message;
+        error.hidden = false;
+      }
+    }
     else if (a === "restore") {
       if (
         await confirmAction(
@@ -1740,11 +1869,14 @@ document.addEventListener("click", async (e) => {
         exit: "exits",
       }[type];
       if (verb === "delete") {
+        const label = {rule:"规则",sub:"订阅",exit:"出口"}[type];
+        const list = type === "exit" ? outlets() : state.config[collection];
+        const item = list.find(row=>row.id===id);
         if (
           await confirmAction(
-            "删除这条配置？",
-            "删除后可以撤销上次保存。正在被规则或默认出口引用的订阅无法删除。",
-            "删除",
+            `删除${label}「${item.name}」？`,
+            "可在「规则列表」撤销删除，直到下一次保存。",
+            "删除", true,
           )
         )
           await act({ op: "delete", collection, id });

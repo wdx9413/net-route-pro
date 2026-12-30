@@ -31,6 +31,8 @@
 .desktop-tools #quit-app:enabled:hover { color: var(--danger); }
 @media (max-width: 820px), (max-height: 560px) {
   #desktop { display: contents; }
+  #close-hint { display: none; }
+  .desktop-tools button, .desktop-tools label { font-size: 12px; }
   #toggle-tun { grid-area: 1 / 2; min-width: 84px; }
   .desktop-tools { grid-column: 1 / -1; gap: 4px 12px; }
   .desktop-tools label { width: auto; margin-right: auto; }

@@ -315,6 +315,8 @@ def _monitor(process, config, compiled, log_path, signature, on_system_change):
         try:
             return process.wait(timeout=2 if cancelled or compiled.get("x-via-switch-system") else 5)
         except subprocess.TimeoutExpired:
+            if config.get('_guard_check'):
+                config['_guard_check']()
             if log_path.stat().st_size > 5_000_000:
                 with log_path.open("w"):
                     pass

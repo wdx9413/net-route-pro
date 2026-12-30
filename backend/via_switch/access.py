@@ -85,7 +85,7 @@ def protect(result, rows, action):
                 pending.extend(groups.get(name, []))
 
 
-def preview(c, data, platform, interfaces):
+def preview(c, data, platform, interfaces, *, decision=False):
     from . import policy
     host = str(data.get('host', '')).strip()
     try:
@@ -101,6 +101,7 @@ def preview(c, data, platform, interfaces):
     labels.update({'REJECT': '拒绝访问', 'REJECT-DROP': '静默丢弃'})
     hits = []
     winner = None
+    pending_rule = None
     for i, row in enumerate(c['rules'], 1):
         if not enabled(row, platform, interfaces, scene(c, interfaces)):
             continue
@@ -108,7 +109,8 @@ def preview(c, data, platform, interfaces):
             continue
         if row.get('ports') and not any(lo <= port <= hi for lo,hi in map(port_bounds,row['ports'])):
             continue
-        if row.get('processes') and data.get('process') not in row['processes']:
+        missing_process = decision and row.get('processes') and not data.get('process')
+        if not missing_process and row.get('processes') and data.get('process') not in row['processes']:
             continue
         terms = [] if row['kind'] == 'fallback' else list(policy.predicates_for(source(c, row)))
         possible = False
@@ -128,6 +130,16 @@ def preview(c, data, platform, interfaces):
             if terms and not possible:
                 continue
             value = '分类或解析待确认' if possible else '其他条件'
+        if decision:
+            if missing_process or value == '分类或解析待确认':
+                if row['target'] in BLOCK or missing_process:
+                    return {'rule': row['name'], 'label': '待确认'}
+                pending_rule = pending_rule or row['name']
+                continue
+            if pending_rule and row['kind'] == 'fallback':
+                return {'rule': pending_rule, 'label': '待确认'}
+            return {'rule': row['name'], 'target': row['target'], 'label': labels[row['target']],
+                    'pending': pending_rule}
         if winner is not None:
             if row['kind'] == 'fallback':
                 break
@@ -140,7 +152,7 @@ def preview(c, data, platform, interfaces):
         backup = row.get('backup_node') or labels.get(row.get('backup'))
         suffix = '（备用 · ' + backup + '）' if backup else ''
         hits.append(f"{status} · {i}. {row['name']} · {value} → {labels[row['target']]}{suffix}")
-    return hits
+    return {} if decision else hits
 
 
 SCENES = ('办公', '家庭', '热点')

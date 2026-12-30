@@ -22,7 +22,7 @@
     }
   };
   quit.onclick = async () => {
-    if (!await confirmAction("完全退出应用？", "未保存的修改会丢失。退出将停止本应用启动的代理，并尝试恢复网络。", "完全退出")) return;
+    if (!await confirmAction("完全退出应用？", "未保存的修改会丢失。退出将停止本应用启动的代理，并尝试恢复网络。", "完全退出", true)) return;
     quitting = true;
     document.body.setAttribute("data-quitting","");
     pending?.controller.abort();
@@ -56,10 +56,11 @@
       const {phase, error, login: enabled} = await response.json();
       if (controller.signal.aborted || !Object.keys(labels).includes(phase) || typeof enabled !== "boolean") throw new Error();
       panel.dataset.phase = phase;
-      toggle.textContent = labels[phase];
-      toggle.disabled = ["recovering","stopping"].includes(phase);
+      const external = phase === "idle" && document.querySelector(".statusbar")?.dataset.running === "true";
+      toggle.textContent = external ? "代理由其他进程管理" : labels[phase];
+      toggle.disabled = external || ["recovering","stopping"].includes(phase);
       toggle.dataset.op = phase === "idle" ? "start" : "stop";
-      repair.disabled = phase !== "idle";
+      repair.disabled = external || phase !== "idle";
       login.disabled = false;
       login.checked = confirmedLogin = enabled;
       output.textContent = error;

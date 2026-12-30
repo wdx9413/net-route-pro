@@ -165,14 +165,10 @@ class Handler(web_server.Handler):
 
 
 def icon_image():
-    from PIL import Image, ImageDraw
-    image = Image.new('RGBA', (512, 512))
-    draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((8, 8, 504, 504), radius=118, fill='#10675e')
-    draw.line([(126, 386), (378, 134)], fill='white', width=47)
-    draw.line([(160, 133), (379, 133), (379, 352)], fill='white', width=48)
-    draw.ellipse((84, 344, 168, 428), fill='#8affcd')
-    return image
+    from io import BytesIO
+    from PIL import Image
+    with Image.open(BytesIO(paths.static_file('logo.png'))) as image:
+        return image.convert('RGBA')
 
 
 def window(server, url):
@@ -275,6 +271,11 @@ def window(server, url):
 
         BrowserView.AppDelegate = ViaSwitchAppDelegate
         icon.run_detached()
+        # Source launches otherwise inherit the Python interpreter's Dock icon.
+        if not getattr(sys, 'frozen', False):
+            from AppKit import NSApplication, NSImage
+            mark = NSImage.alloc().initWithData_(paths.static_file('logo.png'))
+            NSApplication.sharedApplication().setApplicationIconImage_(mark)
     else:
         threading.Thread(target=icon.run, daemon=True).start()
     try:

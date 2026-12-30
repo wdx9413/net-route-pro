@@ -7,11 +7,12 @@ import time
 from contextlib import closing
 from pathlib import Path
 
-from . import portable
+from . import compiler, portable
 
 EVENT_BATCH_SIZE = 50
 EVENT_FLUSH_INTERVAL = 0.5
 EVENT_LIMIT = 2000
+FALLBACK_LIMIT = 2000
 
 
 class EventStore:
@@ -36,6 +37,10 @@ class EventStore:
                 CREATE TABLE IF NOT EXISTS events (
                     id INTEGER PRIMARY KEY, time REAL, kind TEXT, message TEXT, host TEXT
                 );
+                CREATE TABLE IF NOT EXISTS fallback_domains (
+                    host TEXT PRIMARY KEY, last_seen REAL NOT NULL, chains TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS fallback_recent ON fallback_domains(last_seen DESC,host);
                 CREATE TABLE IF NOT EXISTS connections (
                     record_id TEXT PRIMARY KEY, runtime_id TEXT NOT NULL, core_id TEXT NOT NULL,
                     started_at REAL NOT NULL, last_seen REAL NOT NULL, host TEXT NOT NULL,
@@ -55,6 +60,7 @@ class EventStore:
                 db.execute("ALTER TABLE connections ADD COLUMN process TEXT DEFAULT ''")
             if 'last_activity' not in columns:
                 db.execute('ALTER TABLE connections ADD COLUMN last_activity REAL')
+            self._backfill_fallbacks(db)
             db.execute("UPDATE connections SET status='interrupted', duration_estimated=1 WHERE status='active'")
             db.commit()
         if reading and self.retention > 0:
@@ -75,10 +81,12 @@ class EventStore:
         if self.retention == 0:
             db.execute("DELETE FROM events")
             db.execute("DELETE FROM connections")
+            db.execute("DELETE FROM fallback_domains")
         elif self.retention > 0:
             cutoff = time.time() - self.retention * 86400
             db.execute("DELETE FROM events WHERE time < ?", (cutoff,))
             db.execute("DELETE FROM connections WHERE last_seen < ?", (cutoff,))
+            db.execute("DELETE FROM fallback_domains WHERE last_seen < ?", (cutoff,))
 
     def _insert_events(self, db, rows):
         db.executemany('INSERT INTO events(time,kind,message,host) VALUES(?,?,?,?)', rows)
@@ -126,6 +134,7 @@ class EventStore:
 
     def sample(self, runtime_id, rows, sampled_at):
         observed = set()
+        fallbacks = []
         with self._lock, closing(self._connect()) as db:
             if not self.retention:
                 return
@@ -143,6 +152,8 @@ class EventStore:
                 destination = str(metadata.get('remoteAddress') or metadata.get('destination') or
                                   (destination_ip + (':' + destination_port if destination_port else '') if destination_ip else ''))
                 chains = json.dumps(row['chains'], ensure_ascii=False)
+                if str(row.get('rule')).casefold() == 'match':
+                    fallbacks.append((host, sampled_at, chains))
                 upload = int(row.get('upload') or 0)
                 download = int(row.get('download') or 0)
                 duration = max(0, int((sampled_at - start) * 1000))
@@ -169,6 +180,7 @@ class EventStore:
                 duration = max(0, int((last_seen - start) * 1000))
                 db.execute("UPDATE connections SET status='closed',duration_ms=?,duration_estimated=1 WHERE record_id=?",
                            (duration, record_id))
+            self._remember_fallbacks(db, fallbacks)
             self._prune(db)
             db.commit()
             if self._pending:
@@ -195,6 +207,61 @@ class EventStore:
                 ORDER BY last_seen DESC LIMIT 1""", (host, str(port), process, process)).fetchone()
         if row:
             return dict(row, chains=json.loads(row['chains']))
+
+    @staticmethod
+    def _remember_fallbacks(db, observations):
+        # Keep only the most recent chain per canonical host. A long-lived connection
+        # is sampled repeatedly, so sample counts would not be request counts.
+        domains = {}
+        for host, seen, chains in observations:
+            try:
+                name = compiler.domain(host)
+            except ValueError:
+                continue
+            if name.replace('.', '').isdigit():
+                continue
+            if name not in domains or seen > domains[name][0]:
+                domains[name] = (seen, chains)
+        if not domains:
+            return
+        db.executemany('''INSERT INTO fallback_domains(host,last_seen,chains) VALUES(?,?,?)
+            ON CONFLICT(host) DO UPDATE SET last_seen=excluded.last_seen,chains=excluded.chains
+            WHERE excluded.last_seen > fallback_domains.last_seen''',
+                       ((host, *value) for host, value in domains.items()))
+        db.execute('''DELETE FROM fallback_domains WHERE host IN
+            (SELECT host FROM fallback_domains ORDER BY last_seen DESC,host LIMIT -1 OFFSET ?)''',
+                   (FALLBACK_LIMIT,))
+
+    def _backfill_fallbacks(self, db):
+        # Also pick up retained samples from an already running older collector.
+        self._remember_fallbacks(db, db.execute(
+            "SELECT host,last_seen,chains FROM connections WHERE rule='MATCH' COLLATE NOCASE"))
+
+    def fallbacks(self, query, page, assigned, include_assigned):
+        if not self.retention:
+            return {'items': [], 'total': 0, 'page': 1}
+        with self._lock, closing(self._connect(reading=True)) as db:
+            self._backfill_fallbacks(db)
+            db.commit()
+            rows = db.execute('SELECT host,last_seen,chains FROM fallback_domains ORDER BY last_seen DESC,host')
+            search = query.casefold()
+            matches = []
+            for host, seen, chains in rows:
+                target, rule_name = assigned(host)
+                if not include_assigned and target:
+                    continue
+                if search and search not in host and search not in chains.casefold():
+                    try:
+                        if search not in host.encode('ascii').decode('idna').casefold():
+                            continue
+                    except UnicodeError:
+                        continue
+                matches.append((host, seen, chains, target, rule_name))
+        page = max(1, min(page, (len(matches) + 49) // 50))
+        items = [{'host': host, 'last_seen': seen, 'chains': json.loads(chains), 'assigned': target,
+                  'assigned_rule': rule_name}
+                 for host, seen, chains, target, rule_name in matches[(page - 1) * 50:page * 50]]
+        return {'items': items, 'total': len(matches), 'page': page}
 
     def connections(self, query='', page=1, order='recent'):
         if not self.path.exists():

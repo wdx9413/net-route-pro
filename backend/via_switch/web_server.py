@@ -11,7 +11,7 @@ import time
 from urllib.parse import parse_qs, urlsplit
 import secrets
 from . import policy, performance, http_trace, import_rules
-from . import portable
+from . import portable, environment
 from .paths import static_file
 import subprocess
 from . import network_runtime
@@ -35,6 +35,7 @@ class Server(ThreadingHTTPServer):
         self.store = store
         self.token = secrets.token_urlsafe(32)
         self.probe_lock = threading.Lock()
+        self.environment = environment.Environment(store)
 
     def server_bind(self) -> None:
         # Skip HTTPServer's reverse lookup for the numeric loopback address.
@@ -93,12 +94,15 @@ class Handler(BaseHTTPRequestHandler):
                                                 query.get('view', ['events'])[0], query.get('order', ['recent'])[0]))
             elif url.path == '/api/network':
                 self.send(200, {'choices': network_runtime.network_choices()})
-            elif url.path in ('/', '/app.js', '/rules.js', '/logs.js', '/performance.js', '/style.css'):
+            elif url.path == '/logo.png':
+                self.send(200, static_file('logo.png'), 'image/png')
+            elif url.path in ('/', '/app.js', '/rules.js', '/logs.js', '/performance.js', '/environment.js', '/style.css'):
                 name, mime = {
                     '/': ('index.html', 'text/html'),
                     '/app.js': ('app.js', 'text/javascript'),
                     '/rules.js': ('rules.js', 'text/javascript'),
                     '/performance.js': ('performance.js', 'text/javascript'),
+                    '/environment.js': ('environment.js', 'text/javascript'),
                     '/logs.js': ('logs.js', 'text/javascript'),
                     '/style.css': ('style.css', 'text/css'),
                 }[url.path]
@@ -125,6 +129,15 @@ class Handler(BaseHTTPRequestHandler):
             server = cast(Server, self.server)
             store = server.store
             op = payload['op']
+            if isinstance(op,str) and op.startswith('env_'):
+                feature = server.environment
+                if not feature.lock.acquire(False):
+                    raise Conflict('正在检测或调整环境，请稍后重试')
+                try:
+                    self.send(200, feature.action(payload, hasattr(server, 'controller')))
+                finally:
+                    feature.lock.release()
+                return
             if op == 'backup_rules':
                 from . import access
                 self.send(200, access.backup(store.config()))
@@ -239,12 +252,19 @@ def run_server(server):
     threading.Thread(target=store.traffic.run, args=(stop,), daemon=True).start()
     updater = threading.Thread(target=maintain, args=(store, stop), daemon=True)
     updater.start()
+    threading.Thread(target=server.environment.watch, args=(stop,), daemon=True).start()
+    threading.Thread(target=server.environment.expire, args=(stop,), daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
         stop.set()
+        try:
+            with server.environment.lock:
+                server.environment.suspend()
+        except environment.ERRORS:
+            pass
         store.probes.close()
         thread.join(timeout=5)
         connections.join(timeout=2)

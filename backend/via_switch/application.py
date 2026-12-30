@@ -62,6 +62,52 @@ def _forget_removed_exit(c, exit_id):
         c['removed_exits'] = [eid for eid in c['removed_exits'] if eid != exit_id]
 
 
+def _general_domain_rule(rule):
+    return (rule['kind'] == 'domain' and rule['enabled'] and portable.system() in rule['platforms']
+            and rule['domain_match'] in ('exact', 'suffix') and rule['domains']
+            and not any(rule.get(k) for k in ('scene', 'interface_when', 'expires_at', 'ports',
+                                             'processes', 'transport', 'use_set')))
+
+
+def _change_domain_rule(rules, payload):
+    raw = payload.get('host')
+    host = policy.compiler.domain(raw) if isinstance(raw, str) else ''
+    if not host or re.fullmatch(r'[0-9.]+', host):
+        raise policy.Error('请选择有效域名')
+    shared = {r.get('use_set') for r in rules}
+    eligible = [r for r in rules if _general_domain_rule(r)]
+
+    def matches(rule):
+        return any(host == d or (rule['domain_match'] == 'suffix' and host.endswith('.' + d))
+                   for d in rule['domains'])
+
+    current = next(filter(matches, eligible), None)
+    target = next((r for r in eligible if r['id'] == payload.get('rule_id')), None)
+    if not target or target is current or target['target'] in access.BLOCK or target['id'] in shared:
+        raise policy.Error('请选择其他可用的通用域名规则')
+    if current:
+        if current['target'] in access.BLOCK or current['id'] in shared:
+            raise policy.Error('阻断或共享规则请到规则列表调整')
+        # An inherited suffix stays in place. Only move an explicit entry.
+        if host in current['domains']:
+            if not set(current['platforms']).issubset(target['platforms']):
+                raise policy.Error('新规则不覆盖原规则的全部平台，请到规则列表调整')
+            current['domains'].remove(host)
+            if not any(current.get(k) for k in access.ADDRESSES):
+                if payload.get('remove_empty') != current['id']:
+                    raise policy.Error('请先确认移除空规则')
+                rules.remove(current)
+    for rule in rules[:rules.index(target)]:
+        if not rule['enabled'] or portable.system() not in rule['platforms']:
+            continue
+        addresses = access.source({'rules': rules}, rule)
+        keyword = addresses['domain_match'] == 'keyword'
+        if (any(d in host for d in addresses['domains']) if keyword else matches(addresses)):
+            raise policy.Error(f"「{rule['name']}」会先匹配这个域名，请选更靠前的规则或创建精确规则")
+    if not matches(target):
+        target['domains'].append(host)
+
+
 class Store:
     def __init__(self, path):
         self.path = Path(path).resolve()
@@ -125,6 +171,23 @@ class Store:
         self.events.append_event(kind, clean(message), host, time.time(), buffered=buffered)
 
     def logs(self, query='', page=1, view='events', order='recent'):
+        if view in ('fallback', 'fallback-all'):
+            exact, suffix = {}, {}
+            for index, rule in enumerate(self.config()['rules']):
+                if _general_domain_rule(rule):
+                    table = exact if rule['domain_match'] == 'exact' else suffix
+                    for domain in rule['domains']:
+                        table.setdefault(domain, (index, rule['target'], rule['name']))
+
+            def assigned(host):
+                # Preserve rule order even if a later rule has a more specific name.
+                labels = host.split('.')
+                matches = [exact.get(host), *(suffix.get('.'.join(labels[i:])) for i in range(len(labels)))]
+                return min(filter(None, matches), default=(None, None, None))[1:]
+
+            result = self.events.fallbacks(query, page, assigned, view == 'fallback-all')
+            result.update(sampling=self.connection_health(), disabled=self.events.retention == 0)
+            return result
         if view == 'blocked':
             return self.events.events(query, page, blocked=True)
         if view == 'connections':
@@ -370,6 +433,8 @@ class Store:
         private_write(self.path, json.dumps(c, ensure_ascii=False, indent=2).encode())
         if c.get('history_days', -1) != self.events.retention:
             self.events.history(c.get('history_days', -1))
+        if c.get('history_days') == 0:
+            (self.state/'environment-history.json').unlink(missing_ok=True)
 
     def mutate(self, payload):
         with self.transaction():
@@ -382,6 +447,8 @@ class Store:
                 c['setup_done'] = True
             elif op == 'scene':
                 c.update(scene=payload['scene'], scene_links=payload['scene_links'])
+            elif op == 'change_domain_rule':
+                _change_domain_rule(c['rules'], payload)
             elif op == 'restore_rules':
                 access.restore(c, payload['document'], payload['mapping'], self.root)
             elif op == 'exit':
@@ -617,11 +684,13 @@ class Store:
             if tested.returncode:
                 raise policy.Error('Mihomo 校验失败，未应用。请检查节点、规则及 DNS 配置。')
 
-    def apply(self, refresh_network=False):
+    def apply(self, refresh_network=False, *, expected_fingerprint=None):
         log = diagnostics.StartupLog(self.state/'network-events.log', context={
             **diagnostics.runtime_context(self.state),
             'reason':'network_change' if refresh_network else 'manual_apply'})
         with diagnostics.span(log, 'config_apply'), self.transaction():
+            if expected_fingerprint is not None and policy.fingerprint(self.config(),self.root) != expected_fingerprint:
+                raise Conflict('环境调整期间配置或订阅有变化，未应用')
             with diagnostics.span(log, 'core_status'):
                 status = self.status()
                 if not status['running']:
@@ -681,6 +750,17 @@ class Store:
             return '配置已应用，核心配置无变化，已跳过重载。'
         self.event('操作', '配置已应用到运行中的代理；已有连接保留，新连接使用新规则')
         return '配置已应用。已有连接保留，新连接使用新规则。'
+
+    def expire_environment(self):
+        # An independently launched CLI core may outlive the UI verifier.
+        route = self._applied_metadata().get('routing', {}).get('environment_route', {})
+        if route.get('mode') not in ('country','ip'):
+            return
+        from . import environment
+        try:
+            environment.choose(self,route,{},'',expired_only=True)
+        except environment.ERRORS:
+            diagnostics.record('environment_guard_unconfirmed')
 
     def reconcile_system_network(self):
         """Refresh route and DNS policy after the host VPN changes while running."""

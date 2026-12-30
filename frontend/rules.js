@@ -52,9 +52,9 @@ var ruleFeature = (() => {
     });
     return `<div class="section-head rule-heading">
       <label class="rule-search">${glyph("M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6")}<input type="search" id="rule-filter" aria-label="筛选规则" placeholder="搜索规则、条件或出口" autocomplete="off"></label>
+      ${config.scene || rules.some(r => r.scene) ? button("场景 · "+esc(config.scene || "通用"), "scene") : ""}${button("备份与恢复", "backup-rules")}
       ${button("测试规则", "test-rule")}
       ${button(glyph("M12 4v16M4 12h16") + "添加规则", "new-rule", "", 'class="primary"')}</div>
-      <div class="section-head">${config.scene || rules.some(r => r.scene) ? button("场景 · "+esc(config.scene || "通用"), "scene") : ""}${button("备份与恢复", "backup-rules")}</div>
       <div class="rule-list">
         <div class="rule-caption"><h2>规则顺序 <span class="badge">${rows.length}</span></h2><span>从上到下匹配，首条生效</span></div>
         ${rows.join("")}
@@ -62,16 +62,20 @@ var ruleFeature = (() => {
       </div>${button("撤销上次保存", "restore")}`;
   }
 
-  function bindFilter(root) {
+  function bindFilter(root, previous = "") {
     const filter = root.querySelector("#rule-filter");
     const rows = [...root.querySelectorAll(".rule-row")];
     const contents = rows.map(row => row.textContent.toLowerCase());
+    filter.value = previous;
     filter.oninput = () => {
       const query = filter.value.trim().toLowerCase();
       rows.forEach((row, i) => { row.hidden = !contents[i].includes(query); });
       root.querySelectorAll("[data-movable]").forEach(button => { button.disabled = !!query; });
-      root.querySelector("#rules-empty").hidden = rows.some(row => !row.hidden);
+      const count = rows.filter(row => !row.hidden).length;
+      root.querySelector(".rule-caption .badge").textContent = query ? count + " / " + rows.length : rows.length;
+      root.querySelector("#rules-empty").hidden = count > 0;
     };
+    if (previous) filter.oninput();
   }
   return { render, bindFilter };
 })();

@@ -54,6 +54,8 @@ def without_interface_binding(value, interface):
 
 def portable_profile(config, root, interface, corporate_dns):
     """Compile and strip settings owned by the desktop TUN supervisor."""
+    if config.get('environment_route'):
+        raise policy.Error('环境调整依赖桌面核验，导出手机配置前请在环境检测中恢复原始选路')
     result = policy.compile(
         mobile_policy(config), Path(root), interface, corporate_dns, "mobile-export",
         compact_domains=False, preserve_group_types=True,

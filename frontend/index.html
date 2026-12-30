@@ -5,21 +5,19 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="color-scheme" content="light" />
     <title>规则列表 · ViaSwitch Pro</title>
+    <link rel="icon" type="image/png" href="/logo.png" />
     <link rel="stylesheet" href="/style.css" />
     <script src="/rules.js" defer></script>
     <script src="/logs.js" defer></script>
     <script src="/performance.js" defer></script>
+    <script src="/environment.js" defer></script>
     <script src="/app.js" defer></script>
     <!-- desktop:head -->
   </head>
   <body>
     <aside class="sidebar" aria-label="应用导航">
       <a class="brand" href="#rules" aria-labelledby="product-name">
-        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
-          <rect width="32" height="32" rx="9" fill="#10675e" />
-          <path d="M8 24 24 8M10 8h14v14" fill="none" stroke="white" stroke-width="3" />
-          <circle cx="8" cy="24" r="3" fill="#8affcd" />
-        </svg>
+        <img class="mark" src="/logo.png" alt="" width="36" height="36" />
         <span id="product-name">ViaSwitch Pro</span>
       </a>
       <nav aria-label="主要导航">
@@ -28,6 +26,9 @@
         <a href="#subscriptions" data-page="subscriptions" title="外部订阅" aria-label="外部订阅" data-short="订阅"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6m-5-2 3-3a5 5 0 0 1 7 7l-3 3m-3 3-3 3a5 5 0 0 1-7-7l3-3"/></svg>外部订阅</a>
         <a href="#logs" data-page="logs" title="日志记录" aria-label="日志记录" data-short="日志"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>日志记录</a>
         <div class="utilities">
+          <a href="#environment" data-page="environment" id="open-environment" data-short="环境" title="环境检测" aria-label="环境检测">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>环境检测
+          </a>
           <a href="#performance" data-page="performance" id="open-performance" data-short="检测" title="网络检测" aria-label="网络检测">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18a10 10 0 1 1 16 0H4Zm8-4 5-6"/><circle cx="12" cy="14" r="1.5"/></svg>网络检测
           </a>
@@ -60,21 +61,101 @@
         <div id="content" aria-busy="true"><p>正在加载…</p></div>
 
         <section hidden id="guide" aria-labelledby="title">
+          <h2>常用操作</h2>
+          <div class="guide-tasks">
+            <section><a href="#environment">检测服务能否连接</a>
+              <p>选择服务，点「一键检测」。跟随分流规则时无需开启 TUN。点服务名看各域名的结果。收到响应只说明能连到站点，无法判断账号能否登录。</p></section>
+            <section><a href="#logs">确认实际走了哪个出口</a>
+              <p>「候选」表示前面的规则也可能命中。先访问目标网站，再到「日志记录」的连接中搜索域名，核对当时使用的出口。</p></section>
+            <section><a href="#logs">把兜底域名加入规则</a>
+              <p>打开「兜底域名」，在域名旁点「加入规则」，选已有规则并保存。想单独设置可点「创建规则」。代理运行时还需点「应用」并重新连接。旧日志保留当时的路径。</p></section>
+          </div>
           <h2>启动与退出</h2>
           <p id="host-help">首次使用请在「外部订阅」导入到「通用外网」，或填写 HTTPS 地址并更新缓存。配置好节点后运行 2-Start。关闭页面不会停止代理，在代理终端按 Ctrl+C 停止。</p>
           <h2>配置与生效</h2>
           <p>规则从上到下匹配，可按平台分别启用。运行时点击“应用”更新新连接，停止时下次启动读取保存的配置。系统 VPN 路由或 DNS 变化时会尝试自动更新。</p>
           <p>在「外部订阅」导入 YAML 或节点链接。默认只取节点和分组，勾选导入规则后可预览规则顺序与兜底变化。</p>
           <p>在「规则列表」填写域名、网段、GEOSITE 或 GEOIP，选择「允许访问」并指定出口，或选择「禁止访问」。「更多条件」可指定应用、端口和连接协议。第一条命中的规则生效，未命中时使用末尾的默认访问策略。地理数据库随应用提供，可在「网络与更新设置」手动更新。</p>
-          <h2>检测与排查</h2>
-          <p>设置备用出口后，核心按需定期检测候选出口。查看日志、打开网络检测页和刷新统计只读取本机记录。</p>
+          <h2>调整与恢复</h2>
+          <p>检测后先在「选项配置」确认要调整的项目。点「应用」只保存选择，点「一键调整」才会修改设置。需要还原时点「一键恢复」。</p>
+          <p>「网络检测」测试 TUN 下的常用站点。打开页面或刷新统计只读取本机记录。</p>
+        </section>
+        <section hidden id="environment" aria-labelledby="title">
+          <div class="env-tools">
+            <select id="env-exit" aria-label="检测线路"></select>
+            <div id="env-service" role="group" aria-label="检测服务，可多选">
+              <label><input type="checkbox" value="Claude" checked>Claude</label>
+              <label><input type="checkbox" value="ChatGPT">ChatGPT</label>
+              <label><input type="checkbox" value="Google">Google</label>
+            </div>
+            <button id="env-full" class="primary" aria-describedby="env-consent">一键检测</button>
+            <button id="env-quick" disabled>一键调整</button>
+            <button id="env-restore" disabled>一键恢复</button>
+            <button id="env-configure" aria-haspopup="dialog" aria-controls="env-review">选项配置</button>
+          </div>
+          <p class="muted" id="env-consent"></p>
+          <dialog id="env-review" aria-labelledby="env-review-title">
+            <h2 id="env-review-title">选项配置</h2>
+            <div class="env-scroll">
+              <p id="env-target"></p>
+              <div id="env-fields"></div>
+              <p id="env-impact" class="muted"></p>
+              <div id="env-options" role="group" aria-labelledby="env-options-title">
+                <h3 id="env-options-title">线路偏好</h3>
+                <label>目标地区<select id="env-country">
+                <option value="">自动识别</option><option value="US">美国</option><option value="JP">日本</option>
+                <option value="SG">新加坡</option><option value="HK">香港</option><option value="TW">台湾</option>
+                <option value="GB">英国</option><option value="DE">德国</option><option value="CA">加拿大</option>
+                <option value="AU">澳大利亚</option><option value="FR">法国</option><option value="KR">韩国</option>
+              </select></label>
+                <div id="env-advanced">
+                  <label>出口保护<select id="env-mode"><option value="notify">变化时提醒</option><option value="country">保持所在地区</option><option value="ip">锁定参考 IP</option></select></label>
+                  <label class="checklabel"><input type="checkbox" id="env-watch">TUN 运行时每 5 分钟或网络变化时复检</label>
+                  <label>后台复检<select id="env-scope"><option value="split">仅代理出口</option><option value="all">同时检测系统公网 IP</option></select></label>
+                </div>
+              </div>
+            </div>
+            <p id="env-feedback" class="error" role="alert"></p>
+            <div class="env-actions"><button id="env-back">取消</button><button class="primary" id="env-apply">应用</button></div>
+          </dialog>
+          <p id="env-message" role="status"></p>
+          <section id="env-routing" class="env-box">
+            <div class="env-line env-caption"><span>服务</span><span>预计出口</span><span>网络连接</span></div>
+            <div id="env-routes"></div>
+          </section>
+          <section id="env-result" class="env-box" hidden>
+            <div class="section-head">
+              <h2 id="env-headline"></h2>
+              <select id="env-focus" aria-label="查看出口与本机对齐目标"></select>
+              <button id="env-protect" hidden>设置出口保护</button>
+
+            </div>
+
+            <div id="env-quality"></div>
+          </section>
+          <section class="env-box">
+            <div class="section-head">
+              <h2>本机环境</h2>
+            </div>
+            <div id="env-local"></div>
+            <p id="env-advice" class="muted" role="status" hidden></p>
+          </section>
+          <section class="env-box" aria-labelledby="env-details-title">
+            <div class="section-head">
+              <h2 id="env-details-title">检测详情</h2>
+            </div>
+            <p id="env-subtitle" class="muted"></p>
+            <div id="env-network"></div>
+            <div id="env-details"></div>
+          </section>
         </section>
         <section hidden id="performance" aria-labelledby="title">
           <section class="probe-panel">
             <h2>当前线路</h2>
-            <p>通过已开启的 TUN 访问百度、微信公众平台和 Google。每站只发一次 HTTPS HEAD 请求，不会自动重试。</p>
+            <p>开启 TUN 后，分别向百度、微信公众平台和 Google 发送一次 HTTPS 请求。</p>
             <div class="probe-tools">
               <button class="primary" type="button" id="probe-once">检测一次</button>
+              <a href="#environment">未开启 TUN？去环境检测</a>
               <output id="probe-result" role="status"></output>
             </div>
           </section>
@@ -94,10 +175,10 @@
           </tr></thead><tbody></tbody></table></div>
         </section>
       </div>
-      <section hidden id="editor" aria-labelledby="editor-title">
+      <dialog hidden id="editor" aria-labelledby="editor-title">
         <form id="edit-form" novalidate>
           <div class="detail-head">
-            <h2 id="editor-title">编辑</h2>
+            <h2 id="editor-title" tabindex="-1" autofocus>编辑</h2>
             <button
               type="submit"
               form="cancel-form"
@@ -105,9 +186,9 @@
               value="cancel"
               id="close-editor"
               data-action="close-editor"
-              aria-label="返回列表"
+              aria-label="关闭编辑窗口"
             >
-              ← 返回
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
             </button>
           </div>
           <div id="fields"></div>
@@ -126,15 +207,15 @@
           </footer>
         </form>
         <form id="cancel-form" novalidate></form>
-      </section>
-      <section hidden id="confirmation" aria-labelledby="confirm-title">
+      </dialog>
+      <dialog hidden id="confirmation" aria-labelledby="confirm-title" aria-describedby="confirm-text">
         <div>
           <h2 id="confirm-title">确认操作</h2>
           <p id="confirm-text"></p>
           <footer>
             <button
               type="button"
-              id="confirm-cancel"
+              id="confirm-cancel" autofocus
               data-action="confirm-cancel"
             >
               取消</button
@@ -148,11 +229,11 @@
             </button>
           </footer>
         </div>
-      </section>
+      </dialog>
       <section hidden id="node-browser" aria-labelledby="node-browser-title" aria-describedby="node-browser-summary">
         <header class="detail-head node-browser-head">
           <div>
-            <h2 id="node-browser-title">订阅节点</h2>
+            <h2 id="node-browser-title" tabindex="-1">订阅节点</h2>
             <p class="muted" id="node-browser-summary"></p>
           </div>
           <button type="button" id="node-browser-close">← 返回</button>

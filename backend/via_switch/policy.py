@@ -287,6 +287,15 @@ def validate(c, root, *, pending=None, reading=False):
         item['domains'] = list(dict.fromkeys(normalize(d) for d in item['domains']))
         import ipaddress
         item['cidrs'] = list(dict.fromkeys(str(ipaddress.ip_network(x, strict=False)) for x in item.get('cidrs', [])))
+    if 'environment_route' in c:
+        route = c['environment_route']
+        if (not isinstance(route, dict) or route.get('exit') not in proxy_ids
+                or route.get('mode') not in ('notify', 'country', 'ip')
+                or not re.fullmatch('[A-Z]{2}', str(route.get('country', '')))
+                or not isinstance(route.get('nodes'), list) or not 1 <= len(route['nodes']) <= 4
+                or not all(isinstance(n, str) and n for n in route['nodes'])
+                or (route['mode'] == 'ip' and not re.fullmatch('[a-f0-9]{64}', str(route.get('pin', ''))))):
+            raise Error('环境出口已变更，请先恢复环境设置')
     if not reading:
         check_backups(c, root, pending)
     for key in ('corporate_domain_suffixes', 'loopback_domain_suffixes'):
@@ -476,7 +485,7 @@ def routing_snapshot(c):
     # Keep only inputs needed to rebind active rules. No subscription URLs,
     # cache paths or extra copies of provider credentials.
     snapshot = {k: c[k] for k in ('rules', 'routing', 'network', 'dns', 'mihomo',
-                                   'exits', 'removed_exits', 'scene', 'scene_links') if k in c}
+                                   'exits', 'removed_exits', 'scene', 'scene_links', 'environment_route') if k in c}
     snapshot['subscriptions'] = [dict(id=row['id'], name=row['id'], target='', selections={})
                                  for row in c['subscriptions']]
     return snapshot
@@ -504,9 +513,46 @@ def runtime_rules(rules):
     return result
 
 
+def environment_group(result, route):
+    """Only the selected outlet is replaced. A guarded group starts closed."""
+    key = route['exit']
+    group = next((g for g in result['proxy-groups'] if g['name'] == action(key)), None)
+    if not group:
+        return
+    available = independent_nodes(result)
+    members = {}
+    for name in available:
+        match = re.fullmatch(re.escape(key) + r':n[0-9]+ (.+)', name)
+        if match:
+            members[match[1]] = name
+    selected = [members[n] for n in route['nodes'] if n in members]
+    if route['mode'] != 'notify' or not selected:
+        selected.insert(0, 'REJECT')
+    group.clear()
+    group.update(name=action(key), type='select', proxies=selected)
+
+
+def environment_overlay(c, route):
+    # Never alter the user's rules, smart pool or backup choices on disk.
+    c = copy.deepcopy(c)
+    key = route['exit']
+    c['mihomo'].get('smart_nodes', {}).pop(key, None)
+    for row in c['rules']:
+        if row['target'] == key:
+            row.pop('backup', None)
+            row.pop('backup_node', None)
+    for item in c.get('exits', []):
+        if item['id'] == key:
+            item.pop('backup_node', None)
+    return c
+
+
 def compile(c, root, interface, servers, secret, *, active=None, compact_domains=True, preserve_group_types=False):
     if active is None:
         validate(c, root)
+    route = c.get('environment_route')
+    if route:
+        c = environment_overlay(c, route)
     fallback = fallback_rule(c)
     from . import system_network
     now = time.time()
@@ -570,6 +616,8 @@ def compile(c, root, interface, servers, secret, *, active=None, compact_domains
                 raise Error('运行配置缺少出口备用节点，请重新应用')
             group.update(type='fallback', interval=300, lazy=True, url='https://www.gstatic.com/generate_204',
                          proxies=[group['proxies'][0], secondary])
+    if route:
+        environment_group(result, route)
     access.protect(result, available, action)
     # Defer OS process lookups until a process predicate actually needs them.
     result['find-process-mode'] = 'strict'

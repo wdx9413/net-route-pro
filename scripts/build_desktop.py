@@ -47,6 +47,14 @@ def stage(base):
     (dest/'core.gz').write_bytes(gzip.compress(core.read_bytes(), compresslevel=5, mtime=0))
 
 
+def save_icon(path):
+    with icon_image() as image:
+        if path.suffix == '.ico':
+            image.save(path, sizes=[(n, n) for n in (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)])
+        else:
+            image.save(path)
+
+
 def build():
     output = ROOT/'dist'
     output.mkdir(exist_ok=True)
@@ -54,7 +62,7 @@ def build():
         base = Path(folder).resolve()
         stage(base)
         icon = 'icon.ico' if WINDOWS else 'icon.icns'
-        icon_image().save(base/icon)
+        save_icon(base/icon)
         command = [sys.executable, '-I', '-m', 'PyInstaller', '--clean', '--onedir', '--windowed',
                    '--name', NAME, '--icon', icon, '--hidden-import', 'via_switch_frontend',
                    '--hidden-import', 'via_switch.assets', '--exclude-module', 'numpy', '--exclude-module', 'tkinter']
@@ -80,7 +88,7 @@ def build():
             result = output/'ViaSwitchPro-Setup.exe'
             compiler = shutil.which('makensis') or r'C:\Program Files (x86)\NSIS\makensis.exe'
             subprocess.run([compiler, '/DSOURCE='+str(bundle), '/DOUTPUT='+str(result),
-                            str(ROOT/'desktop/setup.nsi')], check=True)
+                            '/DAPP_ICON='+str(base/icon), str(ROOT/'desktop/setup.nsi')], check=True)
         else:
             result = output/('ViaSwitchPro-'+core_manager.target()+'.dmg')
             image = base/'image'

@@ -100,6 +100,8 @@ def _run(args):
     if args.command == 'start':
         if not network_runtime.native_runtime.admin():
             raise policy.Error('请使用管理员终端启动 TUN：macOS/Linux 使用 sudo，Windows 使用管理员 PowerShell')
+        if c.get('environment_route', {}).get('mode') in ('country','ip'):
+            print('受保护出口会先拒绝新连接。请保持本机管理服务运行以核验和放行。', flush=True)
         attempt = 0
         ever_ready = False
         ready_at = None
@@ -143,6 +145,7 @@ def _run(args):
                 plan = prepared.plan
                 runtime_config = json.loads(json.dumps(plan.config))
                 runtime_config['_state_dir'] = str(store.state)
+                runtime_config['_guard_check'] = store.expire_environment
                 runtime_config['_config_path'] = str(store.path)
                 runtime_config['mihomo']['binary'] = diagnostics.step('定位和校验核心文件', core_manager.resolve, plan.config['mihomo']['binary'], store.root)
 
