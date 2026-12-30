@@ -1,8 +1,9 @@
-name: Desktop
+name: Packages
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'sync/**']
+    branches: [main, ai_release, 'sync/**']
+    tags: ['v*']
   pull_request:
 
 permissions:
@@ -13,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, windows-2022]
+        os: [macos-latest, windows-2022]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
@@ -41,7 +42,110 @@ jobs:
         with:
           name: ViaSwitchPro-${{ runner.os }}
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 14
           path: |
             dist/ViaSwitchPro-Setup.exe
-            dist/ViaSwitchPro-*.dmg
+            dist/ViaSwitchPro-darwin-arm64.dmg
+
+  # sync_pro inserts the shared Android build before these steps.
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: mobile/core/go.mod
+          cache: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Check preinstalled Android SDK
+        run: |
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/aapt2"
+      - run: cd mobile/core && go test -mod=readonly -tags with_gvisor ./...
+      - run: mobile/android/build.sh
+      - if: github.event_name == 'push' && github.ref_type == 'tag'
+        run: python3 scripts/release_pro.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Sign disposable test APK
+        if: github.ref_type == 'branch' && github.event_name != 'pull_request'
+        working-directory: mobile/android/build
+        run: |
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          key="$RUNNER_TEMP/test.p12"
+          keytool -genkeypair -alias test -keystore "$key" -storepass android -keypass android \
+            -keyalg RSA -keysize 2048 -validity 30 -dname CN=ViaSwitchTest
+          "$tools/apksigner" sign --ks "$key" --ks-pass pass:android --out ViaSwitchPro-test.apk ViaSwitchPro-unsigned.apk
+          "$tools/apksigner" verify ViaSwitchPro-test.apk
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ViaSwitchPro-Android
+          path: mobile/android/build/ViaSwitchPro-${{ github.ref_type == 'branch' && 'test' || 'unsigned' }}.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  sign:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'wdx9413/via-switch-pro'
+    needs: [desktop, android]
+    runs-on: ubuntu-24.04
+    environment: android-release
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ViaSwitchPro-Android
+      - name: Sign and verify official APK
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE:?Missing Android keystore}" "${PASSWORD:?Missing Android password}"
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE" | base64 --decode > "$key"
+          unset KEYSTORE
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$signer" sign --ks "$key" --ks-pass env:PASSWORD --out ViaSwitchPro-arm64.apk ViaSwitchPro-unsigned.apk
+          "$signer" verify --print-certs ViaSwitchPro-arm64.apk |
+            grep -Fx 'Signer #1 certificate SHA-256 digest: 437488090b0ae6a0f27e8734a306e5da6d05f42e2583f6d0c6480105e9f4412d'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ViaSwitchPro-Signed
+          path: ViaSwitchPro-arm64.apk
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [desktop, sign]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ViaSwitchPro-Windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: ViaSwitchPro-macOS
+      - uses: actions/download-artifact@v4
+        with:
+          name: ViaSwitchPro-Signed
+      - name: Publish only this run's verified packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
+          files=(ViaSwitchPro-Setup.exe ViaSwitchPro-darwin-arm64.dmg ViaSwitchPro-arm64.apk)
+          for file in "${files[@]}"; do test -s "$file" && test ! -L "$file" || exit 1; done
+          shasum -a 256 "${files[@]}" > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "${files[@]}" SHA256SUMS

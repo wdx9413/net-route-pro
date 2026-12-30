@@ -16,7 +16,7 @@ python -B scripts/build_desktop.py
 
 ## Android ARM64 和 iPhone
 
-见[手机构建说明](mobile/README.md)。Android 的公开 CI 仅构建未签名 APK。正式 APK 由维护者在本机从同一提交构建并签名。自行签名的包不能直接覆盖官方签名包。iPhone 仅验证编译和模拟器启动，未提供安装包。
+见[手机构建说明](mobile/README.md)。GitHub Actions 在分支构建中为 Android 生成临时测试签名，每次密钥不同。测试包和正式包不能相互覆盖，卸载会清除配置。正式标签触发三端重新构建，独立作业使用正式证书签署 APK 并核对指纹。自行签名的包不能直接覆盖官方签名包。iPhone 仅验证编译和模拟器启动，未提供安装包。
 
 ## 许可和来源
 

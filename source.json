@@ -1,10 +1,10 @@
 {
   "files": {
     ".gitattributes": "23302dd90b8bb74b44d365fafef8df20f809b61cb347023951ecf60a88a29651",
-    ".github/workflows/desktop.yml": "0a2151e24b03b505283a88091dd78ec1a11c56b4b3d2b1deedce61f473c7ca69",
-    ".github/workflows/mobile.yml": "be8a1e7820de180d6c2fc1ce75e8a9f2d9ba3592bc6af202ac750c3c896e6d34",
+    ".github/workflows/desktop.yml": "db518fafcdba41ebf15381f4c6604e536863cf44fcb7543ddb2a63e1b6fb06b9",
+    ".github/workflows/mobile.yml": "f94e488839f73e495f1e23b0268c5355408b4c2b699e27462e18ce49156dd451",
     ".gitignore": "7ea4faddbe45b0065cb45301bf772c559a0fa23df10798a80f070f90a0a5d31b",
-    "BUILD.md": "5d413aa431b53ef2f27d2a896eede43ffc9ff377a562931cdbecd44835e47825",
+    "BUILD.md": "578439d03e89c5bcdc31492777f6dd47640542d12399ce4eb005483f9421440e",
     "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
     "README.md": "aab6a95af3c0d345ecb47bd60372cb514cc667a761defe919f07cff543e95d97",
     "backend/via_switch/__init__.py": "cadc96ab4af7413265adf5cf5ff1b2dc8a67e220529ea7b3f9d312c41662bf99",
@@ -73,7 +73,7 @@
     "frontend/performance.js": "5289596b777c67fca59c0e68a559d63da4c4fd88ef617a18f5820222a843a603",
     "frontend/rules.js": "7fddd0a046f1974c99989bb762cdc8573fca123329c83829aa66dd80d5dfc583",
     "frontend/style.css": "1a0f6a6c8278fe7b319107c98cc5dc0288e8f0c83a1196ada135fd0cbee7fcbb",
-    "mobile/README.md": "560b8e3717ea1e7bdd533b257867cc2438943c3547071c3b9f3a23c9690c1202",
+    "mobile/README.md": "458513d0e15f067cd9721a5f42d2b92204acd649e2bcc56f094ee22e7786054a",
     "mobile/android/AndroidManifest.xml": "9c2227c47ffcba40b6602eee9cdfef5eb2fa4686f8c7a495a6c0c18561e71054",
     "mobile/android/build.sh": "14096f3c7b5a08b2e51e2a3a828802bca2203544296fe3211bfe3bf00e433783",
     "mobile/android/notices.py": "09ce295402cf846b51d6ba2e5665d5c07a63cf3a5bb57c60ef97e6bf5cb191ff",
@@ -110,6 +110,7 @@
     "screenshots/vpn.png": "633ef9cc7f5d60d7c45dbf288ba9b6ca742eefc14e4f759c88f0d5b8d5a9d7d5",
     "scripts/build_desktop.py": "2fc64cc0e08d95a99c65edd94474b875899293f9df5bc8538c09264d93aea260",
     "scripts/package_pro.py": "9fecbe1299c3d5330f4213951efd846ea58eb5d0c3256ec86ef4ff26ecb40009",
+    "scripts/release_pro.py": "ca561bb1a20e297cb732bf5b792cbb09ccf2f25baaa452c5271c2a14672ff0d0",
     "tests/backend/test_desktop.py": "1c639c432f77147868fb7a2fe3f19cb1822587202048542a65f3d76f656f54bd",
     "tests/backend/test_windows_routes.py": "c6ee1c98d167dd36cbd084f331084b8d6be47bb2ab667071e0ff50399b3a7856"
   },

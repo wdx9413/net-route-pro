@@ -42,4 +42,4 @@ Android 验收可用两个仅监听回环地址的模拟 HTTP CONNECT 代理，�
 
 iPhone 端使用 SwiftUI 和 Network Extension。支持 HTTPS 地址和本地 YAML 文件。用 `mobile/ios/check.sh` 在 macOS 检查 Swift 类型、链接和模拟隧道。安装完整 Xcode 后分别运行 `ARCH=arm64 mobile/ios/build.sh iphonesimulator` 和 `ARCH=arm64 mobile/ios/build.sh iphoneos`。设备包还需要为应用和扩展配置 App Group、Packet Tunnel 权限和签名。模拟测试不能替代设备 VPN 验收。iPhone 端暂不分发。
 
-[移动构建检查](../.github/workflows/mobile.yml)在 CI 中验证编译和 iPhone 模拟器启动，不读取发布密钥，不上传安装包。Android 内置独立进程使用 [Mihomo](https://github.com/MetaCubeX/mihomo/tree/v1.19.29)，APK 内含其 [GPLv3 许可](https://github.com/MetaCubeX/mihomo/blob/v1.19.29/LICENSE)。对应源码和构建脚本见当前发布标签的 mobile 目录。
+[iPhone 检查](../.github/workflows/mobile.yml)独立验证编译和模拟器启动。公开仓的 Packages 工作流负责 Android、Windows 和 Mac 构建，正式安装包仅由 GitHub Actions 发布。Android 内置独立进程使用 [Mihomo](https://github.com/MetaCubeX/mihomo/tree/v1.19.29)，APK 内含其 [GPLv3 许可](https://github.com/MetaCubeX/mihomo/blob/v1.19.29/LICENSE)。对应源码和构建脚本见当前发布标签的 mobile 目录。
